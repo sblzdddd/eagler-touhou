@@ -253,6 +253,24 @@ namespace Thsss.Browser
 			previousSeat2 = seat2;
 		}
 
+		public static void ApplyConfirmedTouch(int seat, float dx, float dy, int unlimited)
+		{
+			if (NetplayPlayers <= 1 || (dx == 0f && dy == 0f))
+			{
+				return;
+			}
+			BaseMyPlane plane = activeStage == null ? null : SeatAt(activeStage, seat);
+			if (plane == null || !plane.CanAcceptTouchMovement())
+			{
+				if (seat == netplayLocal)
+				{
+					StoreTouchResidual(dx, dy);
+				}
+				return;
+			}
+			plane.ApplyTouch(dx, dy, unlimited != 0);
+		}
+
 		private static int Rising(int bit, int seat0, int seat1, int seat2)
 		{
 			int edge = 0;
@@ -1181,6 +1199,10 @@ namespace Thsss.Browser
 
 		public static void StoreTouchResidual(float x, float y)
 		{
+			if (NetplayPlayers > 1 && drivingSeat >= 0 && drivingSeat != netplayLocal)
+			{
+				return;
+			}
 			touchResidualX = x;
 			touchResidualY = y;
 		}

@@ -37,6 +37,7 @@ let healthAt = 0;
 let healthTimer = 0;
 let session = null;
 let pendingFrames = [];
+let pendingAnalog = null;
 let logicFrame = -1;
 
 function hosted() {
@@ -97,6 +98,10 @@ const touch = createTouchBridge({
   surface,
   options: () => (runtime && runtime.options) || {},
   shift(dx, dy, unlimited) {
+    if (session && !session.spectator) {
+      pendingAnalog = { x: dx, y: dy, unlimited: !!unlimited };
+      return true;
+    }
     const host = runtime && runtime.host;
     if (!host || typeof host.TouchShift !== "function") return false;
     return host.TouchShift(dx, dy, !!unlimited) !== 0;
@@ -429,6 +434,13 @@ async function startGame() {
         logicFrame = confirmed.frame;
         const mask = (seat) => (confirmed.inputs[seat] && confirmed.inputs[seat].buttons) >>> 0;
         if (runtime.host && runtime.host.ApplyConfirmed) runtime.host.ApplyConfirmed(mask(0), mask(1), mask(2));
+        if (runtime.host && runtime.host.ApplyConfirmedTouch) {
+          for (let seat = 0; seat < 3; seat += 1) {
+            const sample = confirmed.inputs[seat];
+            if (!sample) continue;
+            runtime.host.ApplyConfirmedTouch(seat, sample.x || 0, sample.y || 0, sample.unlimited === true);
+          }
+        }
       };
       if (!session) {
         gamepad.presented();
@@ -447,7 +459,9 @@ async function startGame() {
       if (pendingFrames.length === 0) {
         gamepad.presented();
         touch.presented();
-        pendingFrames.push(...session.tick(frameInput((name) => keys.isDown(name))));
+        const analog = pendingAnalog || {};
+        pendingAnalog = null;
+        pendingFrames.push(...session.tick(frameInput((name) => keys.isDown(name), analog)));
       }
       if (pendingFrames.length === 0) return false;
       apply(pendingFrames.shift());

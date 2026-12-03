@@ -330,6 +330,19 @@ namespace Thsss.Browser
 			}
 		}
 
+		[UnmanagedCallersOnly(EntryPoint = "thsss_apply_confirmed_touch")]
+		public static void ApplyConfirmedTouch(int seat, float dx, float dy, int unlimited)
+		{
+			try
+			{
+				GameHost.ApplyConfirmedTouch(seat, dx, dy, unlimited);
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+			}
+		}
+
 		[UnmanagedCallersOnly(EntryPoint = "thsss_set_netplay_course")]
 		public static void SetNetplayCourse(int difficulty)
 		{

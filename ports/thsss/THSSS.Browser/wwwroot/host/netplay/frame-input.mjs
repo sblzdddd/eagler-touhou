@@ -16,17 +16,21 @@ const BITS = Object.freeze([
   ["R", 2048],
 ]);
 
+function float32(value) {
+  const box = new Float32Array(1);
+  box[0] = Number.isFinite(value) ? value : 0;
+  return box[0];
+}
+
 export function frameInput(isDown, analog = {}) {
   let buttons = 0;
   for (const [name, bit] of BITS) {
     if (isDown(name)) buttons |= bit;
   }
-  const x = Number(analog.x);
-  const y = Number(analog.y);
   return {
     buttons,
-    x: Number.isFinite(x) ? x : 0,
-    y: Number.isFinite(y) ? y : 0,
+    x: float32(analog.x),
+    y: float32(analog.y),
     unlimited: analog.unlimited === true,
   };
 }
