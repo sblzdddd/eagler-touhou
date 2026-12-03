@@ -44,6 +44,8 @@ export function createNetplaySession({
   let rewind = false;
   let stageFrame = -1;
   let stageJump = false;
+  let catchTarget = null;
+  let joined = false;
   let revision = 0;
   const playback = {
     version: 1,
@@ -57,6 +59,7 @@ export function createNetplaySession({
     paused: false,
     seeking: false,
     following: true,
+    catching: false,
     ended: false,
     nodes: [{ id: 1, kind: "stage", frame: 0, stage: 1, bossSlots: 0 }],
   };
@@ -142,13 +145,36 @@ export function createNetplaySession({
     }
   }
 
+  function armCatch(frame) {
+    catchTarget = frame;
+    joined = true;
+    playback.following = false;
+    playback.paused = false;
+    playback.target = frame;
+    playback.catching = true;
+  }
+
+  function finishCatch() {
+    if (catchTarget == null || simulated < catchTarget) return;
+    catchTarget = null;
+    playback.catching = false;
+    playback.following = true;
+    playback.target = simulated < 0 ? 0 : simulated;
+  }
+
   function consume(max) {
     if (!spectator || playback.paused) return [];
     drain();
     if (stageJump) return [];
-    const goal = playback.following ? playback.received : Math.min(playback.position, playback.received);
+    if (!joined && playback.following && catchTarget == null && playback.received > simulated + 1) {
+      armCatch(playback.received);
+    }
+    const catching = catchTarget != null;
+    const goal = catching
+      ? Math.min(catchTarget, playback.received)
+      : (playback.following ? playback.received : Math.min(playback.position, playback.received));
     const out = [];
-    const limit = Math.max(0, max | 0);
+    const limit = catching || !playback.following ? Math.max(0, max | 0) : 1;
     while (out.length < limit && simulated < goal) {
       const next = simulated + 1;
       const inputs = watch.get(next);
@@ -156,14 +182,16 @@ export function createNetplaySession({
       simulated = next;
       out.push({ frame: next, inputs });
     }
-    if (playback.following) playback.position = simulated < 0 ? 0 : simulated;
+    if (catching || playback.following) playback.position = simulated < 0 ? 0 : simulated;
+    finishCatch();
     return out;
   }
 
   function report() {
     if (!spectator) return null;
     drain();
-    playback.target = playback.following ? playback.received : playback.position;
+    playback.catching = catchTarget != null;
+    playback.target = catchTarget != null ? catchTarget : (playback.following ? playback.received : playback.position);
     const next = revision + 1;
     if (playback.revision === next) return playback;
     playback.revision = next;
@@ -228,17 +256,28 @@ export function createNetplaySession({
     },
     playback(message) {
       if (!spectator || message.run !== playback.run) throw new Error("Spectator playback run has changed");
-      if (message.action === "pause") playback.paused = true;
-      else if (message.action === "play") playback.paused = false;
+      if (message.action === "pause") {
+        playback.paused = true;
+        if (catchTarget != null) {
+          catchTarget = null;
+          playback.catching = false;
+          playback.following = false;
+          playback.position = simulated < 0 ? 0 : simulated;
+          playback.target = playback.position;
+        }
+      } else if (message.action === "play") playback.paused = false;
       else if (message.action === "live") {
-        playback.paused = false;
-        playback.following = true;
+        drain();
+        if (catchTarget == null) armCatch(playback.received);
       } else if (message.action === "seek") {
         if (message.frame > playback.edge) throw new Error("Spectator seek is outside received history");
         if (message.frame <= simulated) {
           simulated = -1;
           rewind = true;
         }
+        catchTarget = null;
+        joined = true;
+        playback.catching = false;
         playback.position = message.frame;
         playback.following = false;
         playback.paused = true;

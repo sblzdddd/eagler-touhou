@@ -94,7 +94,7 @@ test("a spectator receives confirmed history and can leave the live edge", () =>
   assert.equal(paused.paused, true);
   assert.equal(paused.following, false);
   watch.playback({ run: "room1", action: "live" });
-  assert.equal(watch.pull().following, true);
+  assert.equal(watch.pull().catching, true);
   const played = watch.consume(1);
   assert.equal(played[0].frame, 0);
   assert.deepEqual(played[0].inputs.map((input) => input.buttons), [1, 2]);
@@ -173,4 +173,70 @@ test("three seats release one confirmed frame", () => {
   const frame = [...first, ...second].find((ready) => ready.length > 0);
   assert.equal(frame[0].frame, 0);
   assert.equal(frame[0].inputs.length, 3);
+});
+
+test("return to live keeps the catch-up target from the click", () => {
+  const room = link(2);
+  const player = createNetplaySession({
+    relayUrl: "ws://127.0.0.1/play?run=live",
+    playerCount: 2,
+    localPlayer: 0,
+    delay: 0,
+    seed: 9,
+    io: room.io(0),
+  });
+  const other = createNetplaySession({
+    relayUrl: "ws://127.0.0.1/play?run=live",
+    playerCount: 2,
+    localPlayer: 1,
+    delay: 0,
+    seed: 9,
+    io: room.io(1),
+  });
+  const watch = createNetplaySession({
+    relayUrl: "ws://127.0.0.1/play?run=live",
+    playerCount: 2,
+    localPlayer: 0,
+    delay: 0,
+    seed: 9,
+    spectator: true,
+    spectatorId: "watch",
+    io: {
+      send() { return false; },
+      poll() { return room.spectator.shift() || null; },
+      sendSpectator() { return false; },
+      hasSpectators() { return false; },
+    },
+  });
+  for (let step = 0; step < 12; step += 1) {
+    player.tick(press(1));
+    other.tick(press(2));
+  }
+  player.tick(press(1));
+  watch.playback({ run: "live", action: "seek", frame: 0 });
+  watch.playback({ run: "live", action: "live" });
+  const latched = watch.pull();
+  const latchedTarget = latched.target;
+  assert.equal(latched.catching, true);
+  assert.ok(latchedTarget > 0);
+  for (let step = 0; step < 6; step += 1) {
+    player.tick(press(4));
+    other.tick(press(8));
+  }
+  player.tick(press(4));
+  watch.playback({ run: "live", action: "live" });
+  const held = watch.pull();
+  assert.equal(held.target, latchedTarget);
+  assert.ok(held.received > latchedTarget);
+  let guard = 0;
+  let report = held;
+  while (report.catching && guard < 8) {
+    watch.consume(24);
+    report = watch.pull();
+    guard += 1;
+  }
+  assert.equal(report.catching, false);
+  assert.equal(report.following, true);
+  assert.equal(report.position, latchedTarget);
+  assert.ok(watch.consume(24).length <= 1);
 });
