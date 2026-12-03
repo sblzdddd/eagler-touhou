@@ -432,9 +432,13 @@ namespace Thsss.Browser
 				return null;
 			}
 			BaseMyPlane mine = item.StageData.MyPlane;
-			if (NetplayPlayers <= 1 || !IsPowerItem(item))
+			if (NetplayPlayers <= 1)
 			{
 				return mine;
+			}
+			if (!IsPowerItem(item))
+			{
+				return IsPickerItem(item) ? NearestOperable(item, false) ?? mine : mine;
 			}
 			BaseMyPlane current;
 			if (powerHomes.TryGetValue(item, out current) && Operable(current) && current.Power < 400)
@@ -865,6 +869,11 @@ namespace Thsss.Browser
 		private static bool IsPowerItem(BaseItem item)
 		{
 			return item is PowerItem_Touhou || item is PowerItemBig_Touhou;
+		}
+
+		private static bool IsPickerItem(BaseItem item)
+		{
+			return item is ScoreItem_Touhou || item is ScoreItem_Touhou2 || item is ShootingStarShard || item is StarItem_Touhou;
 		}
 
 		private static BaseMyPlane NearestOperable(BaseItem item, bool needRoom)

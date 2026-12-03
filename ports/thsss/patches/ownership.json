@@ -85,6 +85,12 @@
     "Shooting/Game_Main.cs",
     "Shooting/GameState_MainMenu.cs"
   ],
+  "025-netplay-pickups.patch": [
+    "Shooting/ScoreItem_Touhou.cs",
+    "Shooting/ScoreItem_Touhou2.cs",
+    "Shooting/StarItem_Touhou.cs",
+    "Shooting/ShootingStarShard.cs"
+  ],
   "024-netplay-restart.patch": [
     "Shooting/BaseStage.cs",
     "Shooting/BaseMyPlane.cs",

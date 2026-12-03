@@ -1,0 +1,124 @@
+diff --git a/Shooting/ScoreItem_Touhou.cs b/Shooting/ScoreItem_Touhou.cs
+--- a/Shooting/ScoreItem_Touhou.cs
++++ b/Shooting/ScoreItem_Touhou.cs
+@@ -13,25 +13,26 @@
+ 	public override void HitCheckAll()
+ 	{
+ 		base.HitCheckAll();
+-		if (HitCheck(MyPlane))
++		BaseMyPlane home = Thsss.Browser.GameHost.ItemHome(this) ?? MyPlane;
++		if (HitCheck(home))
+ 		{
+ 			ItemList.Remove(this);
+ 			long num = 0L;
+ 			if (Doubled)
+ 			{
+-				num = (long)((float)MyPlane.HighItemScore * MyPlane.Rate);
++				num = (long)((float)home.HighItemScore * home.Rate);
+ 				num /= 10;
+ 				num *= 10;
+ 				new ParticleScoreValue(StageData, OriginalPosition, num).ColorValue = Color.FromArgb(254, 222, 63);
+ 			}
+ 			else
+ 			{
+-				num = 10 + (MyPlane.HighItemScore - 10) * (448 - (int)OriginalPosition.Y) / 320;
++				num = 10 + (home.HighItemScore - 10) * (448 - (int)OriginalPosition.Y) / 320;
+ 				num /= 10;
+ 				num *= 10;
+ 				new ParticleScoreValue(StageData, OriginalPosition, num);
+ 			}
+-			MyPlane.Score += num;
+-			MyPlane.StarPoint += 20;
++			home.Score += num;
++			home.StarPoint += 20;
+ 			StageData.SoundPlay("se_item00.wav", OriginalPosition.X / (float)BoundRect.Width);
+ 		}
+ 	}
+diff --git a/Shooting/ScoreItem_Touhou2.cs b/Shooting/ScoreItem_Touhou2.cs
+--- a/Shooting/ScoreItem_Touhou2.cs
++++ b/Shooting/ScoreItem_Touhou2.cs
+@@ -19,8 +19,9 @@
+ 	public override void HitCheckAll()
+ 	{
+-		if (HitCheck(MyPlane))
++		BaseMyPlane home = Thsss.Browser.GameHost.ItemHome(this) ?? MyPlane;
++		if (HitCheck(home))
+ 		{
+ 			ItemList.Remove(this);
+ 			StageData.SoundPlay("se_item00.wav", OriginalPosition.X / (float)BoundRect.Width);
+ 		}
+ 	}
+diff --git a/Shooting/StarItem_Touhou.cs b/Shooting/StarItem_Touhou.cs
+--- a/Shooting/StarItem_Touhou.cs
++++ b/Shooting/StarItem_Touhou.cs
+@@ -20,14 +20,15 @@
+ 	public override void HitCheckAll()
+ 	{
+-		if (HitCheck(MyPlane))
++		BaseMyPlane home = Thsss.Browser.GameHost.ItemHome(this) ?? MyPlane;
++		if (HitCheck(home))
+ 		{
+ 			ItemList.Remove(this);
+-			MyPlane.StarPoint++;
+-			MyPlane.Score += 100L;
+-			if (++MyPlane.GreenPoint % 2 == 0)
++			home.StarPoint++;
++			home.Score += 100L;
++			if (++home.GreenPoint % 2 == 0)
+ 			{
+-				MyPlane.HighItemScore += 10;
++				home.HighItemScore += 10;
+ 			}
+ 			StageData.SoundPlay("se_item00.wav", OriginalPosition.X / (float)BoundRect.Width);
+ 		}
+ 	}
+diff --git a/Shooting/ShootingStarShard.cs b/Shooting/ShootingStarShard.cs
+--- a/Shooting/ShootingStarShard.cs
++++ b/Shooting/ShootingStarShard.cs
+@@ -20,35 +20,36 @@
+ 	public override void HitCheckAll()
+ 	{
++		BaseMyPlane home = Thsss.Browser.GameHost.ItemHome(this) ?? MyPlane;
+-		if (HitCheck(MyPlane, 48f))
++		if (HitCheck(home, 48f))
+ 		{
+ 			Obtain = true;
+ 		}
+-		if (HitCheck(MyPlane))
++		if (HitCheck(home))
+ 		{
+ 			ItemList.Remove(this);
+ 			if (ColorValue == Color.Red)
+ 			{
+-				MyPlane.LastColor = EnchantmentType.Red;
++				home.LastColor = EnchantmentType.Red;
+ 			}
+ 			else if (ColorValue == Color.Blue)
+ 			{
+-				MyPlane.LastColor = EnchantmentType.Blue;
++				home.LastColor = EnchantmentType.Blue;
+ 			}
+ 			else if (ColorValue == Color.Green)
+ 			{
+-				MyPlane.LastColor = EnchantmentType.Green;
++				home.LastColor = EnchantmentType.Green;
+ 			}
+-			MyPlane.StarPoint += 800;
++			home.StarPoint += 800;
+ 			if (ColorValue == Color.Red)
+ 			{
+-				MyPlane.LifeChip++;
++				home.LifeChip++;
+ 			}
+ 			else if (ColorValue == Color.Blue)
+ 			{
+-				MyPlane.HighItemScore += 5000;
++				home.HighItemScore += 5000;
+ 			}
+ 			else if (ColorValue == Color.Green)
+ 			{
+-				MyPlane.SpellChip++;
++				home.SpellChip++;
+ 			}
+ 			StageData.SoundPlay("se_item00.wav", OriginalPosition.X / (float)BoundRect.Width);
+
