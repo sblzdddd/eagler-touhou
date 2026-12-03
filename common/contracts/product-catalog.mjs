@@ -68,6 +68,19 @@ const TH17_MULTIPLAYER_LOADOUTS = Object.freeze(["reimu","marisa","youmu"].flatM
         ]),
     }))));
 const STANDARD_MULTIPLAYER_DIFFICULTIES = Object.freeze(["Easy", "Normal", "Hard", "Lunatic", "Extra"]);
+const THSSS_MULTIPLAYER_DIFFICULTIES = Object.freeze([...STANDARD_MULTIPLAYER_DIFFICULTIES, "Ultra"]);
+const THSSS_MULTIPLAYER_LOADOUTS = Object.freeze([
+    ["reimu", "霊"],
+    ["marisa", "魔"],
+    ["sanae", "早"],
+    ["koishi", "恋"],
+    ["aya", "文"],
+].map(([name, glyph], character) => Object.freeze({
+    labelKey: `multiplayer.loadout.thsss_${name}`,
+    glyph,
+    character,
+    shot: 0,
+})));
 const TH07_MULTIPLAYER_DIFFICULTIES = Object.freeze([...STANDARD_MULTIPLAYER_DIFFICULTIES, "Phantasm"]);
 const TH09_MULTIPLAYER_DIFFICULTIES = Object.freeze(["Easy", "Normal", "Hard", "Lunatic"]);
 const TH19_MULTIPLAYER_DIFFICULTIES = Object.freeze(["Easy", "Normal", "Hard", "Lunatic"]);
@@ -277,6 +290,26 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         replay: Object.freeze({ prefix: "thSSS", extensions: Object.freeze(["rpy", "trpy"]) }),
         thpracRuntime: Object.freeze({ session: "native" }),
+        multiplayerRuntime: "./runtime/thsss/multiplayer/thsss.html",
+        multiplayer: Object.freeze({
+            titleKey: "game.title.thsssmp",
+            gameplay: "cooperative",
+            challengeKeepBullets: true,
+            playerCounts: STANDARD_MULTIPLAYER_PLAYER_COUNTS,
+            difficulties: THSSS_MULTIPLAYER_DIFFICULTIES,
+            loadouts: THSSS_MULTIPLAYER_LOADOUTS,
+            peerTransportGlobal: "__thsssPeerTransport",
+            relaySourceEnvelope: true,
+            spectator: true,
+            titleRoomEntry: false,
+            inputTiming: Object.freeze({
+                rollbackLimit: 0,
+                sendPredictionLimit: 0,
+                measuredStartup: true,
+                rollbackDefault: false,
+                manualDelayLimit: 9,
+            }),
+        }),
         features: Object.freeze({ thprac: true, languages: false, focusHitbox: false, builtInDemos: false }),
     }),
     th06: Object.freeze({

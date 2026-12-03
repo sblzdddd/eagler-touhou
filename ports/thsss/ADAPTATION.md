@@ -2,7 +2,7 @@
 
 [开发入口](README.md) · [练习说明](PRACTICE.md) · [检查方法](../../docs/adaptation/README.md) · [全部作品](../README.md)
 
-源码目录是 `ports/thsss`，来自 THSSS-WASM 子树。本目录是单人接线，产品仍为 `testOnly`。构建模式：`normal`。
+源码目录是 `ports/thsss`，来自 THSSS-WASM 子树。普通版与合作多人版共用这份源码。产品仍为 `testOnly`。构建模式：`normal` 与 `multiplayer`。
 
 实现情况与实际验收分别记录。源码接口和模块检查通过后记为“已实现”；完成对应操作并附执行记录后记为“已验证”。
 
@@ -139,8 +139,8 @@
 | MP-RULE-03 | [给予资源与反馈](../../docs/adaptation/multiplayer.md#mp-rule-03) | 不适用 | normal：单人模式 |
 | MP-RULE-04 | [对话、结算与全灭](../../docs/adaptation/multiplayer.md#mp-rule-04) | 不适用 | normal：单人模式 |
 | MP-RULE-05 | [自机可见性与多人HUD](../../docs/adaptation/multiplayer.md#mp-rule-05) | 不适用 | normal：单人模式 |
-| MP-01 | [独立 MP 产品变体](../../docs/adaptation/multiplayer.md#mp-01) | 不适用 | normal：单人模式 |
-| MP-02 | [房间人数、难度与机体](../../docs/adaptation/multiplayer.md#mp-02) | 不适用 | normal：单人模式 |
+| MP-01 | [独立 MP 产品变体](../../docs/adaptation/multiplayer.md#mp-01) | 已实现 | `thsssmp` 由产品目录与 `runtime-builds` 的 `multiplayer` 变体登记，产物路径 `runtime/thsss/multiplayer/thsss.html`。对局与旁观尚未验收。 |
+| MP-02 | [房间人数、难度与机体](../../docs/adaptation/multiplayer.md#mp-02) | 已实现 | 共享房间对话框提供 2／3 人、Easy–Ultra，座位机体从房间 loadout 进入。 |
 | MP-03 | [所有席位准备并同步开局](../../docs/adaptation/multiplayer.md#mp-03) | 不适用 | normal：单人模式 |
 | MP-04 | [确定性输入与状态检查](../../docs/adaptation/multiplayer.md#mp-04) | 不适用 | normal：单人模式 |
 | MP-05 | [各席位输入归属](../../docs/adaptation/multiplayer.md#mp-05) | 不适用 | normal：单人模式 |

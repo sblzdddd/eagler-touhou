@@ -701,6 +701,13 @@
             "thprac": true
           },
           "cache": {}
+        },
+        "multiplayer": {
+          "features": {
+            "thcrap": false,
+            "thprac": true
+          },
+          "cache": {}
         }
       }
     }

@@ -99,6 +99,7 @@ export const DEVELOPMENT_CONTENT = Object.freeze({
     }),
     thsss: Object.freeze({
       runtime: `${ws("thsss", "build-eagler", "thsss.html")}?hosted=1`,
+      multiplayerRuntime: `${ws("thsss", "build-eagler", "thsss.html")}?hosted=1&runtimeVariant=multiplayer`,
       data: Object.freeze({
         source: thsssContentRoot
           ? projectRelativePath(resolve(thsssContentRoot, "thsss.dat"))

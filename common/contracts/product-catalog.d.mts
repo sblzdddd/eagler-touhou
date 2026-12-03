@@ -123,6 +123,20 @@ export declare const PRODUCT_GAMES: Readonly<{
         package: Readonly<{dataFileId: "game-data"; dataTarget: "/thsss.dat"; rawDataImport: Readonly<{fileNames: readonly string[]}>; musicSourceDirectories: Readonly<{ogg: "BGM"}>; musicMounts: Readonly<{ogg: "/BGM"}>}>;
         replay: Readonly<{prefix: "thSSS"; extensions: readonly ["rpy", "trpy"]}>;
         thpracRuntime: Readonly<{session: "native"}>;
+        multiplayerRuntime: "./runtime/thsss/multiplayer/thsss.html";
+        multiplayer: Readonly<{
+            titleKey: "game.title.thsssmp";
+            gameplay: "cooperative";
+            challengeKeepBullets: true;
+            playerCounts: readonly [2, 3];
+            difficulties: readonly string[];
+            loadouts: readonly MultiplayerLoadoutConfig[];
+            peerTransportGlobal: "__thsssPeerTransport";
+            relaySourceEnvelope: true;
+            spectator: true;
+            titleRoomEntry: false;
+            inputTiming: Readonly<{rollbackLimit: 0; sendPredictionLimit: 0; measuredStartup: true; rollbackDefault: false; manualDelayLimit: 9}>;
+        }>;
         features: Readonly<{thprac: true; languages: false; focusHitbox: false; builtInDemos: false}>;
     }>;
     th06: Readonly<{

@@ -73,6 +73,7 @@ const multiplayerRuntimeOwners = {
   th03: "../ports/th03/build-eagler/th03.html",
   th04: "../ports/th04/build-eagler/th04.html",
   th05: "../ports/th05-mp/artifacts/runtime/th05.html",
+  thsss: "../ports/thsss/build-eagler/thsss.html",
   th06: "../ports/th06/build/web/multiplayer/th06.html",
   th07: "../ports/th07/build/web/multiplayer/th07.html",
   th075: "../ports/th075-mp/build-eagler-multiplayer/th075.html",

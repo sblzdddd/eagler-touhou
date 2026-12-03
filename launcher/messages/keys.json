@@ -2812,6 +2812,30 @@
     "id": "game_title_th12mp",
     "params": []
   },
+  "game.title.thsssmp": {
+    "id": "game_title_thsssmp",
+    "params": []
+  },
+  "multiplayer.loadout.thsss_reimu": {
+    "id": "multiplayer_loadout_thsss_reimu",
+    "params": []
+  },
+  "multiplayer.loadout.thsss_marisa": {
+    "id": "multiplayer_loadout_thsss_marisa",
+    "params": []
+  },
+  "multiplayer.loadout.thsss_sanae": {
+    "id": "multiplayer_loadout_thsss_sanae",
+    "params": []
+  },
+  "multiplayer.loadout.thsss_koishi": {
+    "id": "multiplayer_loadout_thsss_koishi",
+    "params": []
+  },
+  "multiplayer.loadout.thsss_aya": {
+    "id": "multiplayer_loadout_thsss_aya",
+    "params": []
+  },
   "multiplayer.loadout.sanaeA": {
     "id": "multiplayer_loadout_sanaeA",
     "params": []
