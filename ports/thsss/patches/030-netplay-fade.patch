@@ -1,0 +1,52 @@
+diff --git a/Shooting/BaseMyPlane.cs b/Shooting/BaseMyPlane.cs
+--- a/Shooting/BaseMyPlane.cs
++++ b/Shooting/BaseMyPlane.cs
+@@ -1232,7 +1232,14 @@
+ 			}
+ 			for (int i = 0; i < PowerLevel; i++)
+ 			{
+-				SubPlaneList[i].Show();
++				BaseSubPlane option = SubPlaneList[i];
++				Color kept = option.ColorValue;
++				if (tint.A < 255)
++				{
++					option.ColorValue = Color.FromArgb(tint.A * kept.A / 255, kept);
++				}
++				option.Show();
++				option.ColorValue = kept;
+ 			}
+ 		}
+ 	}
+diff --git a/Shooting/BaseMyPlane_Touhou.cs b/Shooting/BaseMyPlane_Touhou.cs
+--- a/Shooting/BaseMyPlane_Touhou.cs
++++ b/Shooting/BaseMyPlane_Touhou.cs
+@@ -72,9 +72,11 @@
+ 	{
+ 		if (SlowMove)
+ 		{
+-			SpriteMain.Draw2D(TextureObjectDictionary["SlowEffect01"], 1f, (0f - (float)Direction) * 4f, new PointF(Position.X, Position.Y), 120);
+-			SpriteMain.Draw2D(TextureObjectDictionary["SlowEffect01"], 1f, (float)Direction * 4f, new PointF(Position.X, Position.Y), 120);
+-			SpriteMain.Draw2D(TextureObjectDictionary["Center"], 1f, (float)Direction * 4f, new PointF(Position.X, Position.Y), Color.White);
++			Color tint = Thsss.Browser.GameHost.PlaneTint(this);
++			int alpha = tint.A < 255 ? tint.A * 120 / 255 : 120;
++			SpriteMain.Draw2D(TextureObjectDictionary["SlowEffect01"], 1f, (0f - (float)Direction) * 4f, new PointF(Position.X, Position.Y), alpha);
++			SpriteMain.Draw2D(TextureObjectDictionary["SlowEffect01"], 1f, (float)Direction * 4f, new PointF(Position.X, Position.Y), alpha);
++			SpriteMain.Draw2D(TextureObjectDictionary["Center"], 1f, (float)Direction * 4f, new PointF(Position.X, Position.Y), Color.FromArgb(tint.A, Color.White));
+ 		}
+ 	}
+ 
+diff --git a/Shooting/BaseStage.cs b/Shooting/BaseStage.cs
+--- a/Shooting/BaseStage.cs
++++ b/Shooting/BaseStage.cs
+@@ -385,10 +385,7 @@
+ 
+ 	public virtual void ShowInterface()
+ 	{
+-		if (MyPlane != null)
+-		{
+-			MyPlane.ShowCenter();
+-		}
++		Thsss.Browser.GameHost.ShowSeatCenters(StageData);
+ 		SpriteMain.Draw2D(TextureObjectDictionary["TotalBackground"], 1f, 0f, new PointF(320f, 240f), 255);
+ 		string text = FPS.ToString("F1");
+ 		int num = 0;

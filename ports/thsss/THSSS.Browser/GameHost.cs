@@ -196,6 +196,20 @@ namespace Thsss.Browser
 			return Color.FromArgb(96, Color.White);
 		}
 
+		public static void ShowSeatCenters(StageDataPackage stage)
+		{
+			if (stage == null || stage.MyPlane == null)
+			{
+				return;
+			}
+			if (NetplayPlayers <= 1)
+			{
+				stage.MyPlane.ShowCenter();
+				return;
+			}
+			ForEachSeat(stage, (plane) => plane.ShowCenter());
+		}
+
 		internal static void DrawGestures(BaseStage view)
 		{
 			StageDataPackage stage = view != null ? view.StageData : null;

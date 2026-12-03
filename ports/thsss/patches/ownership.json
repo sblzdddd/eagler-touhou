@@ -85,6 +85,11 @@
     "Shooting/Game_Main.cs",
     "Shooting/GameState_MainMenu.cs"
   ],
+  "030-netplay-fade.patch": [
+    "Shooting/BaseMyPlane.cs",
+    "Shooting/BaseMyPlane_Touhou.cs",
+    "Shooting/BaseStage.cs"
+  ],
   "029-netplay-stage.patch": [
     "Shooting/Game_Main.cs"
   ],
