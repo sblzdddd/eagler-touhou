@@ -1,0 +1,34 @@
+diff --git a/Shooting/GameState_MainMenu.cs b/Shooting/GameState_MainMenu.cs
+--- a/Shooting/GameState_MainMenu.cs
++++ b/Shooting/GameState_MainMenu.cs
+@@ -85,5 +85,12 @@
+ 			};
+-			new EmitterTitleStarFall(StageData);
+-			StageData.MenuGroupList.Add(new MenuGroup_Main(StageData));
++			if (Thsss.Browser.GameHost.NetplayPlayers > 1)
++			{
++				Thsss.Browser.GameHost.OpenCoopStage(StageData);
++			}
++			else
++			{
++				new EmitterTitleStarFall(StageData);
++				StageData.MenuGroupList.Add(new MenuGroup_Main(StageData));
++			}
+ 		}
+ 		else if (TimeMain == 130)
+diff --git a/Shooting/Game_Main.cs b/Shooting/Game_Main.cs
+--- a/Shooting/Game_Main.cs
++++ b/Shooting/Game_Main.cs
+@@ -1100,3 +1100,11 @@
+ 		return hash;
+ 	}
+-}
++	public bool NetplayUsesConfirmEdge()
++	{
++		BaseGameState state = PresentState as BaseGameState;
++		if (state == null || state.StageData == null) return true;
++		if (state.StageData.Story != null) return true;
++		if (state.StageData.MenuGroupList != null && state.StageData.MenuGroupList.Count > 0) return true;
++		return !(PresentState is BaseStage);
++	}
++}

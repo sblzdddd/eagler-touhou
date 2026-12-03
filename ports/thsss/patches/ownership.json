@@ -74,5 +74,34 @@
   ],
   "017-event-region-digits.patch": [
     "Shooting/EventGroup.cs"
+  ],
+  "018-netplay-seed.patch": [
+    "Shooting/StageDataPackage.cs"
+  ],
+  "019-netplay-stamp.patch": [
+    "Shooting/Game_Main.cs"
+  ],
+  "021-netplay-course.patch": [
+    "Shooting/Game_Main.cs",
+    "Shooting/GameState_MainMenu.cs"
+  ],
+  "023-netplay-coop.patch": [
+    "Shooting/BaseMyPlane.cs",
+    "Shooting/BaseStage.cs",
+    "Shooting/BaseBoss.cs",
+    "Shooting/BaseItem_Touhou.cs",
+    "Shooting/PowerItem_Touhou.cs",
+    "Shooting/PowerItemBig_Touhou.cs"
+  ],
+  "022-ultra-stage-banner.patch": [
+    "Shooting/GameState_SSS01.cs"
+  ],
+  "020-netplay-seats.patch": [
+    "Shooting/BaseObject.cs",
+    "Shooting/BaseStage.cs",
+    "Shooting/BaseBullet_Touhou.cs",
+    "Shooting/BaseBullet.cs",
+    "Shooting/BaseEnemyPlane.cs",
+    "Shooting/BaseBoss.cs"
   ]
 }

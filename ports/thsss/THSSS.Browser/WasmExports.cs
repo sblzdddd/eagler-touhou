@@ -304,6 +304,86 @@ namespace Thsss.Browser
 			}
 		}
 
+		[UnmanagedCallersOnly(EntryPoint = "thsss_set_netplay_seed")]
+		public static void SetNetplaySeed(int seed)
+		{
+			try
+			{
+				GameHost.SetNetplaySeed(seed);
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+			}
+		}
+
+		[UnmanagedCallersOnly(EntryPoint = "thsss_apply_confirmed")]
+		public static void ApplyConfirmed(int seat0, int seat1, int seat2)
+		{
+			try
+			{
+				GameHost.ApplyConfirmed(seat0, seat1, seat2);
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+			}
+		}
+
+		[UnmanagedCallersOnly(EntryPoint = "thsss_set_netplay_course")]
+		public static void SetNetplayCourse(int difficulty)
+		{
+			try
+			{
+				GameHost.SetNetplayCourse(difficulty);
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+			}
+		}
+
+		[UnmanagedCallersOnly(EntryPoint = "thsss_set_netplay_roster")]
+		public static void SetNetplayRoster(int players, int character0, int shot0, int character1, int shot1, int character2, int shot2)
+		{
+			try
+			{
+				GameHost.SetNetplayRoster(players, character0, shot0, character1, shot1, character2, shot2);
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+			}
+		}
+
+		[UnmanagedCallersOnly(EntryPoint = "thsss_logic_hash")]
+		public static int LogicHash()
+		{
+			try
+			{
+				return GameHost.LogicHash();
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+				return 0;
+			}
+		}
+
+		[UnmanagedCallersOnly(EntryPoint = "thsss_seat_axis")]
+		public static int SeatAxis(int seat, int axis)
+		{
+			try
+			{
+				return GameHost.SeatAxis(seat, axis);
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+				return 0;
+			}
+		}
+
 		[UnmanagedCallersOnly(EntryPoint = "thsss_on_key")]
 		public static unsafe void OnKey(byte* name, int down)
 		{

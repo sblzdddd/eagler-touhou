@@ -12,12 +12,15 @@ import { createMusicTransfer } from "./host/audio/music-transfer.mjs";
 import { seedSettingIni } from "./host/storage/setting-ini.mjs";
 import { mountPracticePanel } from "./host/practice/practice-panel.mjs";
 import { createReplayPlayback } from "./host/replay/playback.mjs";
+import { frameInput } from "./host/netplay/frame-input.mjs";
+import { createNetplaySession } from "./host/netplay/session.mjs";
 
 const protocol = "eagler-touhou/1";
 const game = "thsss";
 const saveRoot = "/savesthsss";
 const query = new URLSearchParams(location.search);
 const epoch = Number(query.get("runtimeEpoch"));
+const multiplayer = query.get("runtimeVariant") === "multiplayer";
 const parentWindow = window.parent;
 
 installRuntimeFileSystem(window);
@@ -32,6 +35,9 @@ const frameStats = { frames: 0, maxGap: 0 };
 let lastFrameAt = 0;
 let healthAt = 0;
 let healthTimer = 0;
+let session = null;
+let pendingFrames = [];
+let logicFrame = -1;
 
 function hosted() {
   return window.parent !== window && Number.isSafeInteger(epoch) && epoch > 0;
@@ -49,7 +55,7 @@ function emit(event, fields) {
 const musicTransfer = createMusicTransfer({ emit });
 
 const keys = createKeyOwners((name, down) => {
-  if (!runtime || !runtime.host) return;
+  if (session || !runtime || !runtime.host) return;
   try {
     runtime.host.OnKey(name, down ? 1 : 0);
   } catch (err) {
@@ -203,7 +209,12 @@ async function handle(message) {
       await startGame();
       reply(message, true, {});
     } catch (err) {
-      if (phase !== "launched") starting = false;
+      if (phase !== "launched") {
+        starting = false;
+        if (session) session.close();
+        session = null;
+        pendingFrames = [];
+      }
       reply(message, false, { error: String(err && err.message || err) });
       emit("error", { message: String(err && err.message || err) });
     }
@@ -264,8 +275,58 @@ async function handle(message) {
     }
     return;
   }
+  if (command === "prepare-room") {
+    if (!multiplayer || phase === "launched" || starting) {
+      reply(message, false, { error: "Room preview is not available" });
+      return;
+    }
+    reply(message, true, { presented: true });
+    return;
+  }
+  if (command === "return-room") {
+    if (!multiplayer) {
+      reply(message, false, { error: "Room return is not available" });
+      return;
+    }
+    if (presentation) presentation.stop();
+    presentation = null;
+    if (session) session.close();
+    session = null;
+    pendingFrames = [];
+    keys.releaseAll();
+    phase = "ready";
+    starting = false;
+    firstFrameSent = false;
+    reply(message, true, { presented: true });
+    emit("room-menu", {});
+    return;
+  }
+  if (command === "spectator-playback") {
+    const options = (runtime && runtime.options) || {};
+    const seek = message.action === "seek";
+    const actionOk = message.action === "pause" || message.action === "play" || message.action === "seek" || message.action === "live";
+    if (!multiplayer || options.netplaySpectator !== true || phase !== "launched" || !session ||
+        typeof message.run !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(message.run) || !actionOk ||
+        (seek ? !Number.isInteger(message.frame) || message.frame < 0 : Object.hasOwn(message, "frame"))) {
+      reply(message, false, { error: "Spectator playback is not running" });
+      return;
+    }
+    try {
+      reply(message, true, session.playback(message));
+    } catch (err) {
+      reply(message, false, { error: String(err && err.message || err) });
+    }
+    return;
+  }
   if (command === "network-cancel") {
-    rejectInapplicable(message);
+    if (!multiplayer) {
+      rejectInapplicable(message);
+      return;
+    }
+    if (session) session.close();
+    session = null;
+    pendingFrames = [];
+    reply(message, true, {});
   }
 }
 
@@ -309,9 +370,59 @@ function publishHealth() {
 async function startGame() {
   if (phase === "launched" || starting) return;
   starting = true;
-  await seedSettingIni(runtime);
-  practice.configure((runtime && runtime.options) || {});
   const options = (runtime && runtime.options) || {};
+  if (multiplayer && options.netplayMode === "lan") {
+    const module = globalThis.Module || (globalThis.Module = {});
+    module.eaglerOptions = options;
+    module.canvas = module.canvas || document.getElementById("game");
+    session = createNetplaySession({
+      relayUrl: options.netplayUrl,
+      playerCount: options.netplayPlayerCount,
+      localPlayer: Number.isInteger(options.netplayPlayer) ? options.netplayPlayer : 0,
+      delay: Number.isInteger(options.netplayInputDelay) ? options.netplayInputDelay : 0,
+      seed: options.netplaySeed >>> 0,
+      spectator: options.netplaySpectator === true,
+      spectatorId: typeof options.netplaySpectatorId === "string" ? options.netplaySpectatorId : "",
+      onError(error) {
+        emit("error", { message: String(error && error.message || error) });
+      },
+    });
+    session.start();
+    if (runtime.host && runtime.host.SetNetplaySeed) runtime.host.SetNetplaySeed(options.netplaySeed >>> 0);
+    if (runtime.host && runtime.host.SetNetplayCourse) runtime.host.SetNetplayCourse(Number.isInteger(options.netplayDifficulty) ? options.netplayDifficulty : 0);
+    const loadouts = Array.isArray(options.netplayLoadouts) ? options.netplayLoadouts : [];
+    const rosterValue = (index, key) => {
+      const row = loadouts[index];
+      const value = row && row[key];
+      return Number.isInteger(value) ? value : 0;
+    };
+    if (runtime.host && runtime.host.SetNetplayRoster) {
+      runtime.host.SetNetplayRoster(
+        options.netplayPlayerCount >>> 0,
+        rosterValue(0, "character"), rosterValue(0, "shot"),
+        rosterValue(1, "character"), rosterValue(1, "shot"),
+        rosterValue(2, "character"), rosterValue(2, "shot"),
+      );
+    }
+    if (options.netplaySpectator === true) {
+      phase = "launched";
+      starting = false;
+      firstFrameSent = true;
+      runtimeInfoSent = true;
+      emit("first-frame", {});
+      emit("runtime-info", { renderer: "webgl2", architecture: "nativeaot-wasm", spectatorPlayback: session.pull() });
+      healthAt = performance.now();
+      healthTimer = window.setInterval(() => {
+        publishHealth();
+        if (!session) return;
+        const report = session.pull();
+        if (report) emit("runtime-info", { spectatorPlayback: report });
+      }, 200);
+      return;
+    }
+  }
+  await seedSettingIni(runtime);
+  practice.configure(options);
   if (options.replayViewer) {
     practice.configure(Object.assign({}, options, { thpracEnabled: false, touchEnabled: false }));
     if (runtime.host && runtime.host.SetTouchInputEnabled) runtime.host.SetTouchInputEnabled(false);
@@ -325,11 +436,42 @@ async function startGame() {
       phase = "exited";
       emit("exit", { status: "success", code: 0 });
     },
-    onBeforeFrame() {
-      gamepad.presented();
-      touch.presented();
+    tickWhileHidden() {
+      return session != null;
     },
-    onAfterStep: keys.finishStep,
+    onBeforeFrame() {
+      if (!session) {
+        gamepad.presented();
+        touch.presented();
+        return;
+      }
+      if (pendingFrames.length === 0) {
+        gamepad.presented();
+        touch.presented();
+        pendingFrames.push(...session.tick(frameInput((name) => keys.isDown(name))));
+      }
+      if (pendingFrames.length === 0) return false;
+      const confirmed = pendingFrames.shift();
+      logicFrame = confirmed.frame;
+      const mask = (seat) => (confirmed.inputs[seat] && confirmed.inputs[seat].buttons) >>> 0;
+      if (runtime.host && runtime.host.ApplyConfirmed) runtime.host.ApplyConfirmed(mask(0), mask(1), mask(2));
+    },
+    onAfterStep() {
+      keys.finishStep();
+      if (session && runtime.host && runtime.host.LogicHash) {
+        const axis = (seat, which) => runtime.host.SeatAxis ? runtime.host.SeatAxis(seat, which) | 0 : 0;
+        const sample = {
+          frame: logicFrame,
+          hash: runtime.host.LogicHash() >>> 0,
+          x0: axis(0, 0), y0: axis(0, 1),
+          x1: axis(1, 0), y1: axis(1, 1),
+        };
+        globalThis.__thsssLogic = sample;
+        const log = globalThis.__thsssLogicLog || (globalThis.__thsssLogicLog = []);
+        log.push(sample);
+        if (log.length > 4096) log.splice(0, log.length - 4096);
+      }
+    },
     onPresented() {
       const now = performance.now();
       if (lastFrameAt) frameStats.maxGap = Math.max(frameStats.maxGap, now - lastFrameAt);
@@ -397,7 +539,14 @@ async function boot() {
     runtime = await prepareRuntime({ captureKeys: false });
     await loadManagedArchive();
     phase = "ready";
-    parent.postMessage({ protocol, game, epoch, event: "ready", saveRoot }, location.origin);
+    parent.postMessage({
+      protocol,
+      game,
+      epoch,
+      event: "ready",
+      saveRoot,
+      ...(multiplayer ? { roomPreview: true, roomReturn: true } : {}),
+    }, location.origin);
   } catch (err) {
     emit("error", { message: String(err && err.message || err) });
   }

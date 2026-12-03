@@ -1,0 +1,26 @@
+diff --git a/Shooting/Game_Main.cs b/Shooting/Game_Main.cs
+--- a/Shooting/Game_Main.cs
++++ b/Shooting/Game_Main.cs
+@@ -1081,5 +1081,22 @@
+ 			}
+ 		}
+ 		return 0;
+ 	}
++
++	public int NetplayStamp()
++	{
++		BaseGameState state = PresentState as BaseGameState;
++		StageDataPackage stage = state != null ? state.StageData : null;
++		int hash = 17;
++		if (stage == null) return hash;
++		hash = unchecked(hash * 16777619) ^ stage.TimeMain;
++		if (stage.MenuGroupList != null && stage.MenuGroupList.Count > 0)
++			hash = unchecked(hash * 16777619) ^ stage.MenuGroupList[stage.MenuGroupList.Count - 1].MenuSelectIndex;
++		if (stage.MyPlane != null)
++		{
++			hash = unchecked(hash * 16777619) ^ stage.MyPlane.OriginalPosition.X.GetHashCode();
++			hash = unchecked(hash * 16777619) ^ stage.MyPlane.OriginalPosition.Y.GetHashCode();
++		}
++		return hash;
++	}
+ }

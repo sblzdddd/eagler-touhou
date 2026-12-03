@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Windows.Forms;
 using SlimDX.Audio;
@@ -23,6 +25,891 @@ namespace Thsss.Browser
 		private static bool exitNotified;
 
 		private static readonly Dictionary<string, string> hashes = new Dictionary<string, string>();
+
+		public static int NetplaySeed = -1;
+
+		public static void SetNetplaySeed(int seed)
+		{
+			NetplaySeed = seed;
+		}
+
+		public static int NetplayPlayers = 1;
+
+		public static int NetplayDifficulty;
+
+		private static int previousSeat0;
+
+		private static int previousSeat1;
+
+		private static int previousSeat2;
+
+		private static readonly int[] seatCharacters = new int[3];
+
+		private static readonly int[] seatShots = new int[3];
+
+		private static readonly KeyClass[] seatKeys = new KeyClass[3];
+
+		private static readonly HashSet<BaseMyPlane> ghosts = new HashSet<BaseMyPlane>();
+
+		private static readonly Dictionary<BaseMyPlane, PointF> ghostAnchor = new Dictionary<BaseMyPlane, PointF>();
+
+		private static readonly Dictionary<BaseMyPlane, int> ghostPhase = new Dictionary<BaseMyPlane, int>();
+
+		private static readonly int[] lifeTaps = new int[3];
+
+		private static readonly int[] lifeTapFrame = new int[3];
+
+		private static readonly int[] powerTaps = new int[3];
+
+		private static readonly int[] powerTapFrame = new int[3];
+
+		private static readonly bool[] shiftHeld = new bool[3];
+
+		private static readonly bool[] shotHeld = new bool[3];
+
+		private static readonly ConditionalWeakTable<BaseItem, BaseMyPlane> powerHomes = new ConditionalWeakTable<BaseItem, BaseMyPlane>();
+
+		private static int wipeFrame = -1;
+
+		private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<StageDataPackage, List<BaseMyPlane>> allies = new System.Runtime.CompilerServices.ConditionalWeakTable<StageDataPackage, List<BaseMyPlane>>();
+
+		private static StageDataPackage activeStage;
+
+		private static int drivingSeat = -1;
+
+		private static BaseMyPlane driving;
+
+		public static void SetNetplayRoster(int players, int character0, int shot0, int character1, int shot1, int character2, int shot2)
+		{
+			NetplayPlayers = players < 1 ? 1 : (players > 3 ? 3 : players);
+			seatCharacters[0] = character0;
+			seatShots[0] = shot0;
+			seatCharacters[1] = character1;
+			seatShots[1] = shot1;
+			seatCharacters[2] = character2;
+			seatShots[2] = shot2;
+		}
+
+		public static void SetNetplayCourse(int difficulty)
+		{
+			NetplayDifficulty = difficulty < 0 ? 0 : (difficulty > 5 ? 5 : difficulty);
+		}
+
+		public static void OpenCoopStage(StageDataPackage menuStage)
+		{
+			if (menuStage == null || NetplayPlayers <= 1)
+			{
+				return;
+			}
+			bool extra = NetplayDifficulty == 4;
+			string next = extra ? "StEx" : "St1";
+			StageDataPackage dest = new StageDataPackage(menuStage.GlobalData);
+			dest.Difficulty = CourseDifficulty(NetplayDifficulty);
+			dest.MyPlane = CreateSeat(dest, seatCharacters[0], seatShots[0], new System.Drawing.Point(192, 398));
+			if (menuStage.Rep != null)
+			{
+				menuStage.Rep.CreatRpy();
+			}
+			dest.SetReplayInfo(next);
+			menuStage.StateSwitchData = new StateSwitchDataPackage
+			{
+				NextState = next,
+				NeedInit = true,
+				SDPswitch = dest
+			};
+		}
+
+		public static void ApplyConfirmed(int seat0, int seat1, int seat2)
+		{
+			if (game == null || game.GlobalData == null || game.GlobalData.KClass == null)
+			{
+				return;
+			}
+			WriteKeys(SeatKey(0), seat0);
+			WriteKeys(SeatKey(1), seat1);
+			WriteKeys(SeatKey(2), seat2);
+			int merged = seat0 | seat1 | seat2;
+			merged = (merged & ~2) | Rising(2, seat0, seat1, seat2);
+			merged = (merged & ~8) | Rising(8, seat0, seat1, seat2);
+			if (game.NetplayUsesConfirmEdge())
+			{
+				merged = (merged & ~1) | Rising(1, seat0, seat1, seat2);
+			}
+			WriteKeys(game.GlobalData.KClass, merged);
+			previousSeat0 = seat0;
+			previousSeat1 = seat1;
+			previousSeat2 = seat2;
+		}
+
+		private static int Rising(int bit, int seat0, int seat1, int seat2)
+		{
+			int edge = 0;
+			if ((seat0 & bit) != 0 && (previousSeat0 & bit) == 0)
+			{
+				edge |= bit;
+			}
+			if ((seat1 & bit) != 0 && (previousSeat1 & bit) == 0)
+			{
+				edge |= bit;
+			}
+			if ((seat2 & bit) != 0 && (previousSeat2 & bit) == 0)
+			{
+				edge |= bit;
+			}
+			return edge;
+		}
+
+		private static DifficultLevel CourseDifficulty(int index)
+		{
+			switch (index)
+			{
+			case 0:
+				return DifficultLevel.Easy;
+			case 2:
+				return DifficultLevel.Hard;
+			case 3:
+				return DifficultLevel.Lunatic;
+			case 4:
+				return DifficultLevel.Extra;
+			case 5:
+				return DifficultLevel.Ultra;
+			default:
+				return DifficultLevel.Normal;
+			}
+		}
+
+		public static KeyClass KeysFor(BaseObject obj)
+		{
+			if (drivingSeat >= 0 && BelongsToDriving(obj))
+			{
+				return SeatKey(drivingSeat);
+			}
+			return obj.StageData.KClass;
+		}
+
+		public static void ControlPlanes(StageDataPackage stage)
+		{
+			if (stage == null || stage.MyPlane == null)
+			{
+				return;
+			}
+			activeStage = stage;
+			if (NetplayPlayers <= 1)
+			{
+				stage.MyPlane.Ctrl();
+				return;
+			}
+			List<BaseMyPlane> roster = EnsureAllies(stage);
+			if (stage.TimeMain == 1)
+			{
+				ReviveGhosts(stage);
+			}
+			try
+			{
+				Drive(0, stage.MyPlane);
+				for (int i = 0; i < roster.Count; i++)
+				{
+					Drive(i + 1, roster[i]);
+				}
+			}
+			finally
+			{
+				drivingSeat = -1;
+				driving = null;
+			}
+			Gestures(stage);
+		}
+
+		public static int DeathbombFrames()
+		{
+			return NetplayPlayers > 1 ? 40 : 20;
+		}
+
+		public static bool WillGhost(BaseMyPlane plane)
+		{
+			return NetplayPlayers > 1 && plane != null && plane.Life <= 0 && !ghosts.Contains(plane);
+		}
+
+		public static void EnterGhost(BaseMyPlane plane)
+		{
+			if (plane == null || !ghosts.Add(plane))
+			{
+				return;
+			}
+			plane.HitEnabled = false;
+			plane.SpellEnabled = false;
+			plane.Time = 0;
+			plane.DeadTime = -1;
+			ghostAnchor[plane] = plane.OriginalPosition;
+			ghostPhase[plane] = 0;
+			if (plane.SubPlaneList == null)
+			{
+				return;
+			}
+			for (int i = 0; i < plane.SubPlaneList.Count; i++)
+			{
+				plane.SubPlaneList[i].Enabled = false;
+			}
+		}
+
+		public static bool CoopWipeReady(StageDataPackage stage)
+		{
+			if (NetplayPlayers <= 1)
+			{
+				return true;
+			}
+			if (stage == null || !AllSeatsGhost(stage))
+			{
+				wipeFrame = -1;
+				return false;
+			}
+			if (wipeFrame < 0)
+			{
+				wipeFrame = frame;
+			}
+			return frame - wipeFrame >= 180;
+		}
+
+		public static float BossDamageScale()
+		{
+			if (NetplayPlayers <= 1 || activeStage == null)
+			{
+				return 1f;
+			}
+			int living = 0;
+			ForEachSeat(activeStage, (plane) =>
+			{
+				if (!ghosts.Contains(plane))
+				{
+					living++;
+				}
+			});
+			if (living >= 3)
+			{
+				return 2f / 3f;
+			}
+			if (living == 2)
+			{
+				return 0.75f;
+			}
+			return 1f;
+		}
+
+		public static BaseMyPlane ItemHome(BaseItem item)
+		{
+			if (item == null || item.StageData == null)
+			{
+				return null;
+			}
+			BaseMyPlane mine = item.StageData.MyPlane;
+			if (NetplayPlayers <= 1 || !IsPowerItem(item))
+			{
+				return mine;
+			}
+			BaseMyPlane current;
+			if (powerHomes.TryGetValue(item, out current) && Operable(current) && current.Power < 400)
+			{
+				return current;
+			}
+			BaseMyPlane next = NearestOperable(item, true) ?? NearestOperable(item, false) ?? mine;
+			if (current != null)
+			{
+				powerHomes.Remove(item);
+			}
+			if (next != null)
+			{
+				powerHomes.Add(item, next);
+			}
+			return next;
+		}
+
+		public static bool PowerTouched(BaseItem item)
+		{
+			if (NetplayPlayers <= 1 || !IsPowerItem(item) || item.StageData == null)
+			{
+				return false;
+			}
+			bool touched = false;
+			ForEachSeat(item.StageData, (plane) =>
+			{
+				if (Operable(plane) && item.HitCheck(plane))
+				{
+					touched = true;
+				}
+			});
+			return touched;
+		}
+
+		public static void ShowAllies(StageDataPackage stage)
+		{
+			List<BaseMyPlane> roster;
+			if (stage == null || !allies.TryGetValue(stage, out roster))
+			{
+				return;
+			}
+			for (int i = 0; i < roster.Count; i++)
+			{
+				roster[i].Show();
+			}
+		}
+
+		public static void MissTouchingSeat(BaseObject attacker)
+		{
+			if (attacker == null || attacker.StageData == null)
+			{
+				return;
+			}
+			Touch(attacker, attacker.StageData.MyPlane);
+			List<BaseMyPlane> roster;
+			if (!allies.TryGetValue(attacker.StageData, out roster))
+			{
+				return;
+			}
+			for (int i = 0; i < roster.Count; i++)
+			{
+				Touch(attacker, roster[i]);
+			}
+		}
+
+		public static bool HitTouhouBullet(BaseBullet_Touhou bullet)
+		{
+			if (NetplayPlayers <= 1 || bullet == null || bullet.StageData == null)
+			{
+				return false;
+			}
+			var planes = new List<BaseMyPlane>();
+			if (bullet.StageData.MyPlane != null)
+			{
+				planes.Add(bullet.StageData.MyPlane);
+			}
+			List<BaseMyPlane> roster;
+			if (allies.TryGetValue(bullet.StageData, out roster))
+			{
+				planes.AddRange(roster);
+			}
+			for (int i = 0; i < planes.Count; i++)
+			{
+				BaseMyPlane plane = planes[i];
+				if (!plane.HitEnabled || !bullet.HitCheck(plane))
+				{
+					continue;
+				}
+				plane.PreMiss();
+				if (!bullet.UnRemoveable)
+				{
+					bullet.GiveEndEffect();
+					bullet.BulletList.Remove(bullet);
+				}
+				return true;
+			}
+			if (!bullet.Grazed)
+			{
+				for (int i = 0; i < planes.Count; i++)
+				{
+					BaseMyPlane plane = planes[i];
+					if (!plane.HitEnabled || !bullet.HitCheck(plane, 24f / bullet.ScaleLength + bullet.Region))
+					{
+						continue;
+					}
+					bullet.Grazed = true;
+					plane.Graze++;
+					if (plane.Graze % 10 == 0)
+					{
+						plane.HighItemScore += 10;
+					}
+					bullet.StageData.SoundPlay("se_graze.wav");
+					new BaseEffect(bullet.StageData, "GrazeG", plane.Position, 5f, bullet.Ran.NextDouble() * Math.PI * 2.0)
+					{
+						Scale = 1f,
+						TransparentVelocity = -20f,
+						ScaleVelocity = -0.05f,
+						AngleWithDirection = false
+					};
+					break;
+				}
+			}
+			return true;
+		}
+
+		public static int SeatAxis(int seat, int axis)
+		{
+			BaseMyPlane plane = SeatPlane(seat);
+			if (plane == null)
+			{
+				return 0;
+			}
+			float value = axis == 0 ? plane.OriginalPosition.X : plane.OriginalPosition.Y;
+			return BitConverter.SingleToInt32Bits(value);
+		}
+
+		public static int LogicHash()
+		{
+			if (game == null || game.GlobalData == null || game.GlobalData.KClass == null)
+			{
+				return 0;
+			}
+			var keys = game.GlobalData.KClass;
+			int mask = (keys.Key_Z ? 1 : 0) | (keys.Key_X ? 2 : 0) | (keys.Key_Shift ? 4 : 0) | (keys.Key_ESC ? 8 : 0)
+				| (keys.ArrowUp ? 16 : 0) | (keys.ArrowDown ? 32 : 0) | (keys.ArrowLeft ? 64 : 0) | (keys.ArrowRight ? 128 : 0)
+				| (keys.Key_Ctrl ? 256 : 0) | (keys.Key_C ? 1024 : 0);
+			int hash = unchecked(frame * 16777619 ^ mask);
+			hash = unchecked(hash * 16777619 ^ game.NetplayStamp());
+			hash = unchecked(hash * 16777619 ^ AllyHash());
+			if (activeStage != null)
+			{
+				hash = unchecked(hash * 16777619 ^ PlaneStateHash(activeStage.MyPlane));
+			}
+			return hash;
+		}
+
+		private static int AllyHash()
+		{
+			List<BaseMyPlane> roster;
+			if (activeStage == null || !allies.TryGetValue(activeStage, out roster))
+			{
+				return 0;
+			}
+			int hash = 0;
+			for (int i = 0; i < roster.Count; i++)
+			{
+				hash = unchecked(hash * 16777619 ^ roster[i].OriginalPosition.X.GetHashCode());
+				hash = unchecked(hash * 16777619 ^ roster[i].OriginalPosition.Y.GetHashCode());
+				hash = unchecked(hash * 16777619 ^ PlaneStateHash(roster[i]));
+			}
+			return hash;
+		}
+
+		private static int PlaneStateHash(BaseMyPlane plane)
+		{
+			if (plane == null)
+			{
+				return 0;
+			}
+			int hash = plane.Life;
+			hash = unchecked(hash * 16777619 ^ plane.Power);
+			hash = unchecked(hash * 16777619 ^ plane.Spell);
+			return unchecked(hash * 16777619 ^ (ghosts.Contains(plane) ? 1 : 0));
+		}
+
+		private static void Drive(int seat, BaseMyPlane plane)
+		{
+			drivingSeat = seat;
+			driving = plane;
+			if (plane == null)
+			{
+				return;
+			}
+			if (ghosts.Contains(plane))
+			{
+				if (plane.Life >= 0)
+				{
+					LeaveGhost(plane);
+				}
+				else
+				{
+					FloatGhost(plane);
+					return;
+				}
+			}
+			plane.Ctrl();
+		}
+
+		private static void LeaveGhost(BaseMyPlane plane)
+		{
+			ghosts.Remove(plane);
+			ghostAnchor.Remove(plane);
+			ghostPhase.Remove(plane);
+			plane.HitEnabled = true;
+			plane.SpellEnabled = true;
+		}
+
+		private static void FloatGhost(BaseMyPlane plane)
+		{
+			int phase;
+			if (!ghostPhase.TryGetValue(plane, out phase))
+			{
+				phase = 0;
+			}
+			phase++;
+			ghostPhase[plane] = phase;
+			PointF anchor;
+			if (!ghostAnchor.TryGetValue(plane, out anchor))
+			{
+				anchor = plane.OriginalPosition;
+				ghostAnchor[plane] = anchor;
+			}
+			plane.OriginalPosition = new PointF(anchor.X + (float)Math.Sin(phase * 0.09) * 8f, anchor.Y + (float)Math.Sin(phase * 0.13) * 6f);
+			plane.Time = plane.UnmatchedTime;
+			plane.HitEnabled = false;
+		}
+
+		private static void ReviveGhosts(StageDataPackage stage)
+		{
+			ForEachSeat(stage, (plane) =>
+			{
+				if (!ghosts.Contains(plane))
+				{
+					return;
+				}
+				LeaveGhost(plane);
+				if (plane.Life < 0)
+				{
+					plane.Life = 0;
+				}
+				plane.Time = plane.UnmatchedTime - 120;
+				plane.DeadTime = -1;
+			});
+			wipeFrame = -1;
+		}
+
+		private static void Rescue(BaseMyPlane plane)
+		{
+			LeaveGhost(plane);
+			plane.Life = 0;
+			plane.Power = 250;
+			plane.Spell = 2;
+			plane.Time = plane.UnmatchedTime - 230;
+			plane.DeadTime = -1;
+			wipeFrame = -1;
+		}
+
+		private static void Gestures(StageDataPackage stage)
+		{
+			int count = SeatCount(stage);
+			var planes = new BaseMyPlane[count];
+			for (int i = 0; i < count; i++)
+			{
+				planes[i] = SeatPlane(i);
+			}
+			for (int giver = 0; giver < count; giver++)
+			{
+				BaseMyPlane plane = planes[giver];
+				KeyClass keys = SeatKey(giver);
+				bool shift = keys.Key_Shift;
+				bool shot = keys.Key_Z;
+				bool shiftEdge = shift && !shiftHeld[giver];
+				bool shotEdge = shot && !shotHeld[giver];
+				shiftHeld[giver] = shift;
+				shotHeld[giver] = shot;
+				if (plane == null || ghosts.Contains(plane))
+				{
+					lifeTaps[giver] = 0;
+					powerTaps[giver] = 0;
+					continue;
+				}
+				int lifeTarget = -1;
+				if (shot || plane.Life < 1)
+				{
+					lifeTaps[giver] = 0;
+				}
+				else if (shiftEdge)
+				{
+					lifeTarget = LifeTarget(planes, giver);
+					if (lifeTarget < 0 || frame - lifeTapFrame[giver] > 24)
+					{
+						lifeTaps[giver] = 0;
+					}
+					if (lifeTarget >= 0)
+					{
+						lifeTaps[giver]++;
+						lifeTapFrame[giver] = frame;
+						if (lifeTaps[giver] >= 5)
+						{
+							GiveLife(plane, planes[lifeTarget]);
+							lifeTaps[giver] = 0;
+						}
+					}
+				}
+				else if (lifeTaps[giver] > 0 && (frame - lifeTapFrame[giver] > 24 || LifeTarget(planes, giver) < 0))
+				{
+					lifeTaps[giver] = 0;
+				}
+				if (plane.Power < 200)
+				{
+					powerTaps[giver] = 0;
+				}
+				else if (shotEdge)
+				{
+					int powerTarget = PowerTarget(planes, giver);
+					if (powerTarget < 0 || frame - powerTapFrame[giver] > 24)
+					{
+						powerTaps[giver] = 0;
+					}
+					if (powerTarget >= 0)
+					{
+						powerTaps[giver]++;
+						powerTapFrame[giver] = frame;
+						if (powerTaps[giver] >= 5)
+						{
+							plane.Power -= 100;
+							planes[powerTarget].Power += 100;
+							powerTaps[giver] = 0;
+						}
+					}
+				}
+				else if (powerTaps[giver] > 0 && (frame - powerTapFrame[giver] > 24 || PowerTarget(planes, giver) < 0))
+				{
+					powerTaps[giver] = 0;
+				}
+			}
+		}
+
+		private static void GiveLife(BaseMyPlane giver, BaseMyPlane receiver)
+		{
+			if (giver == null || receiver == null || giver.Life < 1)
+			{
+				return;
+			}
+			giver.Life--;
+			if (ghosts.Contains(receiver))
+			{
+				Rescue(receiver);
+			}
+			else
+			{
+				receiver.Life++;
+			}
+		}
+
+		private static int LifeTarget(BaseMyPlane[] planes, int giver)
+		{
+			int best = -1;
+			for (int i = 0; i < planes.Length; i++)
+			{
+				if (i == giver || planes[i] == null || !Near(planes[giver], planes[i]))
+				{
+					continue;
+				}
+				if (best < 0 || PreferLife(planes[i], i, planes[best], best))
+				{
+					best = i;
+				}
+			}
+			return best;
+		}
+
+		private static bool PreferLife(BaseMyPlane candidate, int candidateSeat, BaseMyPlane current, int currentSeat)
+		{
+			bool candidateGhost = ghosts.Contains(candidate);
+			bool currentGhost = ghosts.Contains(current);
+			if (candidateGhost != currentGhost)
+			{
+				return candidateGhost;
+			}
+			if (candidate.Life != current.Life)
+			{
+				return candidate.Life < current.Life;
+			}
+			return candidateSeat < currentSeat;
+		}
+
+		private static int PowerTarget(BaseMyPlane[] planes, int giver)
+		{
+			int best = -1;
+			for (int i = 0; i < planes.Length; i++)
+			{
+				if (i == giver || !Operable(planes[i]) || planes[i].Power >= 400 || !Near(planes[giver], planes[i]))
+				{
+					continue;
+				}
+				if (best < 0 || planes[i].Power < planes[best].Power || (planes[i].Power == planes[best].Power && i < best))
+				{
+					best = i;
+				}
+			}
+			return best;
+		}
+
+		private static bool Near(BaseMyPlane a, BaseMyPlane b)
+		{
+			float dx = a.OriginalPosition.X - b.OriginalPosition.X;
+			float dy = a.OriginalPosition.Y - b.OriginalPosition.Y;
+			return dx * dx + dy * dy <= 400f;
+		}
+
+		private static bool Operable(BaseMyPlane plane)
+		{
+			return plane != null && !ghosts.Contains(plane);
+		}
+
+		private static bool IsPowerItem(BaseItem item)
+		{
+			return item is PowerItem_Touhou || item is PowerItemBig_Touhou;
+		}
+
+		private static BaseMyPlane NearestOperable(BaseItem item, bool needRoom)
+		{
+			BaseMyPlane best = null;
+			int bestSeat = 0;
+			float bestDistance = 0f;
+			int seat = 0;
+			ForEachSeat(item.StageData, (plane) =>
+			{
+				int index = seat++;
+				if (!Operable(plane) || (needRoom && plane.Power >= 400))
+				{
+					return;
+				}
+				float dx = plane.OriginalPosition.X - item.OriginalPosition.X;
+				float dy = plane.OriginalPosition.Y - item.OriginalPosition.Y;
+				float distance = dx * dx + dy * dy;
+				if (best == null || distance < bestDistance || (distance == bestDistance && index < bestSeat))
+				{
+					best = plane;
+					bestSeat = index;
+					bestDistance = distance;
+				}
+			});
+			return best;
+		}
+
+		private static bool AllSeatsGhost(StageDataPackage stage)
+		{
+			int count = 0;
+			bool all = true;
+			ForEachSeat(stage, (plane) =>
+			{
+				count++;
+				if (!ghosts.Contains(plane))
+				{
+					all = false;
+				}
+			});
+			return count > 1 && all;
+		}
+
+		private static int SeatCount(StageDataPackage stage)
+		{
+			int count = 0;
+			ForEachSeat(stage, (plane) => count++);
+			return count;
+		}
+
+		private static void ForEachSeat(StageDataPackage stage, Action<BaseMyPlane> visit)
+		{
+			if (stage == null || stage.MyPlane == null || visit == null)
+			{
+				return;
+			}
+			visit(stage.MyPlane);
+			List<BaseMyPlane> roster;
+			if (!allies.TryGetValue(stage, out roster))
+			{
+				return;
+			}
+			for (int i = 0; i < roster.Count; i++)
+			{
+				visit(roster[i]);
+			}
+		}
+
+		private static bool BelongsToDriving(BaseObject obj)
+		{
+			if (obj == null || driving == null)
+			{
+				return false;
+			}
+			if (object.ReferenceEquals(obj, driving))
+			{
+				return true;
+			}
+			List<BaseSubPlane> subs = driving.SubPlaneList;
+			if (subs == null)
+			{
+				return false;
+			}
+			for (int i = 0; i < subs.Count; i++)
+			{
+				if (object.ReferenceEquals(subs[i], obj))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		private static void Touch(BaseObject attacker, BaseMyPlane plane)
+		{
+			if (plane != null && plane.HitEnabled && attacker.HitCheck(plane))
+			{
+				plane.PreMiss();
+			}
+		}
+
+		private static List<BaseMyPlane> EnsureAllies(StageDataPackage stage)
+		{
+			List<BaseMyPlane> roster;
+			if (allies.TryGetValue(stage, out roster))
+			{
+				return roster;
+			}
+			roster = new List<BaseMyPlane>();
+			System.Drawing.Point[] spots = { new System.Drawing.Point(112, 398), new System.Drawing.Point(272, 398) };
+			for (int seat = 1; seat < NetplayPlayers && seat < spots.Length + 1; seat++)
+			{
+				roster.Add(CreateSeat(stage, seatCharacters[seat], seatShots[seat], spots[seat - 1]));
+			}
+			allies.Add(stage, roster);
+			return roster;
+		}
+
+		private static BaseMyPlane CreateSeat(StageDataPackage stage, int character, int shot, System.Drawing.Point where)
+		{
+			switch (character)
+			{
+			case 1:
+				return new MyPlane_Marisa(stage, where);
+			case 2:
+				return new MyPlane_Sanae(stage, where);
+			case 3:
+				return new MyPlane_Koishi(stage, where);
+			case 4:
+				return shot == 1 ? (BaseMyPlane)new MyPlane_AyaB(stage, where) : new MyPlane_Aya(stage, where);
+			default:
+				return new MyPlane_Reimu(stage, where);
+			}
+		}
+
+		private static BaseMyPlane SeatPlane(int seat)
+		{
+			if (activeStage == null)
+			{
+				return null;
+			}
+			if (seat <= 0)
+			{
+				return activeStage.MyPlane;
+			}
+			List<BaseMyPlane> roster;
+			if (!allies.TryGetValue(activeStage, out roster) || seat - 1 >= roster.Count)
+			{
+				return null;
+			}
+			return roster[seat - 1];
+		}
+
+		private static KeyClass SeatKey(int seat)
+		{
+			if (seatKeys[seat] == null)
+			{
+				seatKeys[seat] = new KeyClass();
+			}
+			return seatKeys[seat];
+		}
+
+		private static void WriteKeys(KeyClass keys, int buttons)
+		{
+			keys.Key_Z = (buttons & 1) != 0;
+			keys.Key_X = (buttons & 2) != 0;
+			keys.Key_Shift = (buttons & 4) != 0;
+			keys.Key_ESC = (buttons & 8) != 0;
+			keys.ArrowUp = (buttons & 16) != 0;
+			keys.ArrowDown = (buttons & 32) != 0;
+			keys.ArrowLeft = (buttons & 64) != 0;
+			keys.ArrowRight = (buttons & 128) != 0;
+			keys.Key_Ctrl = (buttons & 256) != 0;
+			keys.Key_C = (buttons & 1024) != 0;
+		}
 
 		public static async System.Threading.Tasks.Task Start()
 		{

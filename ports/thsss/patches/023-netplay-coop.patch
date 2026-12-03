@@ -1,0 +1,173 @@
+diff --git a/Shooting/BaseMyPlane.cs b/Shooting/BaseMyPlane.cs
+--- a/Shooting/BaseMyPlane.cs
++++ b/Shooting/BaseMyPlane.cs
+@@ -1020,9 +1020,9 @@
+ 		}
+ 		else
+ 		{
+-			new Emitter(StageData, MyPlane.Position);
++			new Emitter(StageData, Position);
+ 			StageData.SoundPlay("se_pldead00.wav", OriginalPosition.X / (float)BoundRect.Width);
+-			DeadTime = Time + 20;
++			DeadTime = Time + Thsss.Browser.GameHost.DeathbombFrames();
+ 		}
+ 	}
+ 
+@@ -1033,13 +1033,21 @@
+ 			ChangeEnchantment(EnchantmentType.None);
+ 		}
+ 		new BulletRemover(StageData, OriginalPosition);
+-		OriginalPosition = new PointF(BoundRect.Width / 2, BoundRect.Height + 100);
++		bool coopGhost = Thsss.Browser.GameHost.WillGhost(this);
++		if (!coopGhost)
++		{
++			OriginalPosition = new PointF(BoundRect.Width / 2, BoundRect.Height + 100);
++		}
+ 		Vx = 0f;
+ 		Vy = 0f;
+ 		Life--;
+ 		Power -= 16;
+ 		Time = 0;
+ 		DeadTime = -1;
++		if (coopGhost)
++		{
++			Thsss.Browser.GameHost.EnterGhost(this);
++		}
+ 	}
+ 
+ 	public override void Ctrl()
+diff --git a/Shooting/BaseStage.cs b/Shooting/BaseStage.cs
+--- a/Shooting/BaseStage.cs
++++ b/Shooting/BaseStage.cs
+@@ -349,7 +349,7 @@
+ 
+ 	public virtual void HitCheckAllinOne()
+ 	{
+-		if (MyPlane.Life < 0)
++		if (MyPlane.Life < 0 && Thsss.Browser.GameHost.CoopWipeReady(StageData))
+ 		{
+ 			StateSwitchData = new StateSwitchDataPackage
+ 			{
+diff --git a/Shooting/BaseBoss.cs b/Shooting/BaseBoss.cs
+--- a/Shooting/BaseBoss.cs
++++ b/Shooting/BaseBoss.cs
+@@ -73,13 +73,14 @@
+ 			{
+ 				if (Time > UnmatchedTime)
+ 				{
++					float scale = Thsss.Browser.GameHost.BossDamageScale();
+ 					if (MyPlane.EnchantmentState == EnchantmentType.Red)
+ 					{
+-						HealthPoint -= (float)MyBulletList[num].Damage * 1.25f * (1f - Armon);
++						HealthPoint -= (float)MyBulletList[num].Damage * 1.25f * (1f - Armon) * scale;
+ 					}
+ 					else
+ 					{
+-						HealthPoint -= (float)MyBulletList[num].Damage * (1f - Armon);
++						HealthPoint -= (float)MyBulletList[num].Damage * (1f - Armon) * scale;
+ 					}
+ 				}
+ 				MyBulletList[num].GiveEndEffect();
+diff --git a/Shooting/BaseItem_Touhou.cs b/Shooting/BaseItem_Touhou.cs
+--- a/Shooting/BaseItem_Touhou.cs
++++ b/Shooting/BaseItem_Touhou.cs
+@@ -21,6 +21,7 @@
+ 		{
+ 			return;
+ 		}
++		BaseMyPlane home = Thsss.Browser.GameHost.ItemHome(this) ?? MyPlane;
+ 		Time++;
+ 		Move();
+ 		Velocity += Accelerate;
+@@ -33,7 +34,7 @@
+ 		TransparentValueF += TransparentVelocity;
+ 		if (Obtain)
+ 		{
+-			Direction = Math.PI + Math.Atan2(Position.Y - MyPlane.Position.Y, Position.X - MyPlane.Position.X);
++			Direction = Math.PI + Math.Atan2(Position.Y - home.Position.Y, Position.X - home.Position.X);
+ 			Accelerate = 1f;
+ 			if (Velocity > 10f)
+ 			{
+@@ -70,13 +71,14 @@
+ 
+ 	public override void HitCheckAll()
+ 	{
++		BaseMyPlane home = Thsss.Browser.GameHost.ItemHome(this) ?? MyPlane;
+ 		if (Time >= 10)
+ 		{
+-			if (HitCheck(MyPlane, 48f))
++			if (HitCheck(home, 48f) || Thsss.Browser.GameHost.PowerTouched(this))
+ 			{
+ 				Obtain = true;
+ 			}
+-			if (MyPlane.OriginalPosition.Y < 128f)
++			if (home.OriginalPosition.Y < 128f)
+ 			{
+ 				Obtain = true;
+ 				Doubled = true;
+diff --git a/Shooting/PowerItem_Touhou.cs b/Shooting/PowerItem_Touhou.cs
+--- a/Shooting/PowerItem_Touhou.cs
++++ b/Shooting/PowerItem_Touhou.cs
+@@ -13,22 +13,23 @@
+ 	public override void HitCheckAll()
+ 	{
+ 		base.HitCheckAll();
+-		if (HitCheck(MyPlane))
++		BaseMyPlane home = Thsss.Browser.GameHost.ItemHome(this);
++		if (home != null && HitCheck(home))
+ 		{
+ 			ItemList.Remove(this);
+-			float num = MyPlane.Power;
+-			MyPlane.Power += 2;
+-			if (num != (float)MyPlane.Power && MyPlane.Power % 100 == 0)
++			float num = home.Power;
++			home.Power += 2;
++			if (num != (float)home.Power && home.Power % 100 == 0)
+ 			{
+ 				StageData.SoundPlay("se_powerup.wav");
+ 			}
+-			int num2 = ((MyPlane.Power == 400) ? 51200 : 10);
+-			MyPlane.Score += num2;
+-			MyPlane.StarPoint += 20;
+-			if (MyPlane.Power == 400)
++			int num2 = ((home.Power == 400) ? 51200 : 10);
++			home.Score += num2;
++			home.StarPoint += 20;
++			if (home.Power == 400)
+ 			{
+ 				new ParticleScoreValue(StageData, OriginalPosition, num2);
+ 			}
+ 			StageData.SoundPlay("se_item00.wav", OriginalPosition.X / (float)BoundRect.Width);
+ 		}
+ 	}
+diff --git a/Shooting/PowerItemBig_Touhou.cs b/Shooting/PowerItemBig_Touhou.cs
+--- a/Shooting/PowerItemBig_Touhou.cs
++++ b/Shooting/PowerItemBig_Touhou.cs
+@@ -13,20 +13,21 @@
+ 	public override void HitCheckAll()
+ 	{
+ 		base.HitCheckAll();
+-		if (HitCheck(MyPlane))
++		BaseMyPlane home = Thsss.Browser.GameHost.ItemHome(this);
++		if (home != null && HitCheck(home))
+ 		{
+ 			ItemList.Remove(this);
+-			float num = MyPlane.Power;
+-			MyPlane.Power += 100;
++			float num = home.Power;
++			home.Power += 100;
+ 			StageData.SoundPlay("se_item00.wav", OriginalPosition.X / (float)BoundRect.Width);
+-			if (num != (float)MyPlane.Power)
++			if (num != (float)home.Power)
+ 			{
+ 				StageData.SoundPlay("se_powerup.wav");
+ 			}
+-			int num2 = 5000 + MyPlane.GreenPoint / 2;
++			int num2 = 5000 + home.GreenPoint / 2;
+ 			num2 /= 10;
+ 			num2 *= 10;
+-			MyPlane.Score += num2;
++			home.Score += num2;
+ 			ParticleScoreValue particleScoreValue = new ParticleScoreValue(StageData, OriginalPosition, num2);
+ 			if (Doubled)
+ 			{

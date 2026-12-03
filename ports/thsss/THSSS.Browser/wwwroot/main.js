@@ -2,7 +2,7 @@ import createThsssModule from "./THSSS.Browser.js";
 import { createGl } from "./gl.js";
 import { createAudio } from "./audio.js";
 import { putRuntimeFile } from "./runtime-files.mjs";
-import { advanceFrame, LOGIC_STEP_MS } from "./host/presentation/frame-step.mjs";
+import { advanceFrame, LOGIC_STEP_MS, pauseHiddenFrame } from "./host/presentation/frame-step.mjs";
 import { createKeyOwners } from "./host/input/key-owners.mjs";
 
 const canvas = document.getElementById("game");
@@ -24,6 +24,7 @@ function notifyExit() {
 
 function setStatus(text) {
   lastStatus = text || "";
+  globalThis.__thsssStatus = lastStatus;
   if (text) console.log(text);
 }
 
@@ -428,6 +429,24 @@ export async function prepareRuntime(options = {}) {
     },
     FpsUnlocked: () => module._thsss_fps_unlocked(),
     SetFpsUnlocked: (value) => module._thsss_set_fps_unlocked(value),
+    SetNetplaySeed: typeof module._thsss_set_netplay_seed === "function"
+      ? (seed) => module._thsss_set_netplay_seed(seed >>> 0)
+      : null,
+    ApplyConfirmed: typeof module._thsss_apply_confirmed === "function"
+      ? (seat0, seat1, seat2) => module._thsss_apply_confirmed(seat0 >>> 0, seat1 >>> 0, seat2 >>> 0)
+      : null,
+    SetNetplayCourse: typeof module._thsss_set_netplay_course === "function"
+      ? (difficulty) => module._thsss_set_netplay_course(difficulty | 0)
+      : null,
+    SetNetplayRoster: typeof module._thsss_set_netplay_roster === "function"
+      ? (players, character0, shot0, character1, shot1, character2, shot2) => module._thsss_set_netplay_roster(players >>> 0, character0 | 0, shot0 | 0, character1 | 0, shot1 | 0, character2 | 0, shot2 | 0)
+      : null,
+    LogicHash: typeof module._thsss_logic_hash === "function"
+      ? () => module._thsss_logic_hash()
+      : null,
+    SeatAxis: typeof module._thsss_seat_axis === "function"
+      ? (seat, axis) => module._thsss_seat_axis(seat | 0, axis | 0)
+      : null,
     InputSurface: typeof module._thsss_input_surface === "function" ? () => module._thsss_input_surface() : null,
     SetTouchInputEnabled: typeof module._thsss_set_touch_input_enabled === "function"
       ? (enabled) => module._thsss_set_touch_input_enabled(enabled ? 1 : 0)
@@ -554,14 +573,18 @@ export async function launchRuntime(runtime, hooks = {}) {
   let acc = 0;
   let failed = false;
   let running = true;
+  const schedule = () => {
+    if (document.hidden && hooks.tickWhileHidden?.() === true) setTimeout(() => frame(performance.now()), 16);
+    else requestAnimationFrame(frame);
+  };
   const frame = (now) => {
     if (!exitRequested) hideWasmLoad();
     if (exitRequested || !running || failed) return;
-    if (document.hidden) {
+    if (pauseHiddenFrame(document.hidden, hooks.tickWhileHidden?.() === true)) {
       last = now;
       acc = 0;
       standaloneKeys?.releaseAll();
-      requestAnimationFrame(frame);
+      schedule();
       return;
     }
     const delta = now - last;
@@ -570,13 +593,13 @@ export async function launchRuntime(runtime, hooks = {}) {
       const stepped = advanceFrame({ acc, deltaMs: delta, unlocked });
       acc = stepped.acc;
       for (let step = 0; step < stepped.steps; step++) {
-        if (hooks.onBeforeFrame) hooks.onBeforeFrame();
+        if (hooks.onBeforeFrame && hooks.onBeforeFrame() === false) continue;
         host.Simulate();
         standaloneKeys?.finishStep();
         if (hooks.onAfterStep) hooks.onAfterStep();
       }
       if (stepped.draw) {
-        host.Draw(unlocked ? acc / LOGIC_STEP_MS : 1);
+        if (!document.hidden) host.Draw(unlocked ? acc / LOGIC_STEP_MS : 1);
         if (hooks.onPresented) hooks.onPresented();
       }
     } catch (err) {
@@ -585,9 +608,9 @@ export async function launchRuntime(runtime, hooks = {}) {
       setStatus(window.__thsssFrameError);
       return;
     }
-    requestAnimationFrame(frame);
+    schedule();
   };
-  requestAnimationFrame(frame);
+  schedule();
   return {
     stop() {
       running = false;

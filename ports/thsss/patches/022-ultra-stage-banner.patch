@@ -1,0 +1,26 @@
+diff --git a/Shooting/GameState_SSS01.cs b/Shooting/GameState_SSS01.cs
+--- a/Shooting/GameState_SSS01.cs
++++ b/Shooting/GameState_SSS01.cs
+@@ -73,12 +73,16 @@
+ 					};
+ 				}
+ 			}
+-			new TextTwinkle(StageData, StageData.Difficulty.ToString(), new PointF(BoundRect.X + BoundRect.Width / 2, BoundRect.Y + 16), 0f, Math.PI / 2.0)
+-			{
+-				TwinkleColor = Color.Gray,
+-				Circle = 10,
+-				LifeTime = 150
+-			};
++			string difficultyBanner = StageData.Difficulty.ToString();
++			if (StageData.TextureObjectDictionary.ContainsKey(difficultyBanner))
++			{
++				new TextTwinkle(StageData, difficultyBanner, new PointF(BoundRect.X + BoundRect.Width / 2, BoundRect.Y + 16), 0f, Math.PI / 2.0)
++				{
++					TwinkleColor = Color.Gray,
++					Circle = 10,
++					LifeTime = 150
++				};
++			}
+ 		}
+ 		else if (TimeMain == 30)
+ 		{

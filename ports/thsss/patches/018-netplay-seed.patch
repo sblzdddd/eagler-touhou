@@ -1,0 +1,11 @@
+diff --git a/Shooting/StageDataPackage.cs b/Shooting/StageDataPackage.cs
+--- a/Shooting/StageDataPackage.cs
++++ b/Shooting/StageDataPackage.cs
+@@ -153,5 +153,7 @@
+ 	public StageDataPackage(GlobalDataPackage GlobalData)
+ 	{
+ 		this.GlobalData = GlobalData;
++		if (Thsss.Browser.GameHost.NetplaySeed >= 0)
++			Ran = new MyRandom(Thsss.Browser.GameHost.NetplaySeed);
+ 		Init();
+ 	}

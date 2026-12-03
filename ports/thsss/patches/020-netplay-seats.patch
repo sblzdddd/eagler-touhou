@@ -1,0 +1,97 @@
+diff --git a/Shooting/BaseObject.cs b/Shooting/BaseObject.cs
+--- a/Shooting/BaseObject.cs
++++ b/Shooting/BaseObject.cs
+@@ -848,7 +848,7 @@
+ 	public Dictionary<string, TextureObject> TextureObjectDictionary => StageData.TextureObjectDictionary;
+ 
+ 	public Wave_Player BGM_Player => StageData.BGM_Player;
+ 
+-	public KeyClass KClass => StageData.KClass;
++	public KeyClass KClass => Thsss.Browser.GameHost.KeysFor(this);
+ 
+ 	public MyRandom Ran
+diff --git a/Shooting/BaseStage.cs b/Shooting/BaseStage.cs
+--- a/Shooting/BaseStage.cs
++++ b/Shooting/BaseStage.cs
+@@ -303,6 +303,6 @@
+ 		for (int num2 = MyBulletList.Count - 1; num2 >= 0; num2--)
+ 		{
+ 			MyBulletList[num2].Ctrl();
+ 		}
+-		MyPlane.Ctrl();
++		Thsss.Browser.GameHost.ControlPlanes(StageData);
+ 		for (int num3 = SpellList.Count - 1; num3 >= 0; num3--)
+@@ -466,6 +466,7 @@
+ 		});
+ 		MyPlane.Show();
++		Thsss.Browser.GameHost.ShowAllies(StageData);
+ 		EnemyPlaneList.ForEach((BaseEnemyPlane x) =>
+ 		{
+ 			x.Show();
+ 		});
+diff --git a/Shooting/BaseBullet_Touhou.cs b/Shooting/BaseBullet_Touhou.cs
+--- a/Shooting/BaseBullet_Touhou.cs
++++ b/Shooting/BaseBullet_Touhou.cs
+@@ -198,6 +198,10 @@
+ 	public override void HitCheckAll()
+ 	{
++		if (Thsss.Browser.GameHost.HitTouhouBullet(this))
++		{
++			return;
++		}
+ 		if (!MyPlane.HitEnabled)
+ 		{
+ 			return;
+ 		}
+diff --git a/Shooting/BaseBullet.cs b/Shooting/BaseBullet.cs
+--- a/Shooting/BaseBullet.cs
++++ b/Shooting/BaseBullet.cs
+@@ -52,7 +52,11 @@
+ 	public override void HitCheckAll()
+ 	{
+-		if (MyPlane.HitEnabled && HitCheck(MyPlane))
++		if (Thsss.Browser.GameHost.NetplayPlayers > 1)
++		{
++			Thsss.Browser.GameHost.MissTouchingSeat(this);
++		}
++		else if (MyPlane.HitEnabled && HitCheck(MyPlane))
+ 		{
+ 			MyPlane.PreMiss();
+ 		}
+ 	}
+diff --git a/Shooting/BaseEnemyPlane.cs b/Shooting/BaseEnemyPlane.cs
+--- a/Shooting/BaseEnemyPlane.cs
++++ b/Shooting/BaseEnemyPlane.cs
+@@ -60,8 +60,12 @@
+ 				StageData.SoundPlay("se_damage01.wav", OriginalPosition.X / (float)BoundRect.Width);
+ 			}
+ 		}
+-		if (MyPlane.HitEnabled && HitCheck(MyPlane))
++		if (Thsss.Browser.GameHost.NetplayPlayers > 1)
++		{
++			Thsss.Browser.GameHost.MissTouchingSeat(this);
++		}
++		else if (MyPlane.HitEnabled && HitCheck(MyPlane))
+ 		{
+ 			MyPlane.PreMiss();
+ 		}
+ 	}
+diff --git a/Shooting/BaseBoss.cs b/Shooting/BaseBoss.cs
+--- a/Shooting/BaseBoss.cs
++++ b/Shooting/BaseBoss.cs
+@@ -56,10 +56,14 @@
+ 	public override void HitCheckAll()
+ 	{
+ 		if (Life < 0 || !HitEnabled)
+ 		{
+ 			return;
+ 		}
+-		if (MyPlane.HitEnabled && HitCheck(MyPlane))
++		if (Thsss.Browser.GameHost.NetplayPlayers > 1)
++		{
++			Thsss.Browser.GameHost.MissTouchingSeat(this);
++		}
++		else if (MyPlane.HitEnabled && HitCheck(MyPlane))
+ 		{
+ 			MyPlane.PreMiss();
+ 		}
