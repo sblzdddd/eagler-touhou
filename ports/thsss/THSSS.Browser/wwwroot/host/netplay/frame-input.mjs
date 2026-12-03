@@ -1,0 +1,31 @@
+// Seat sample shared with the launcher gamepad bit order.
+// Shoot, bomb, focus, pause, up, down, left, right, skip, confirm, action.
+// Confirm is the same Z edge the menu already treats as Enter.
+
+const BITS = Object.freeze([
+  ["Z", 1],
+  ["X", 2],
+  ["ShiftKey", 4],
+  ["Escape", 8],
+  ["Up", 16],
+  ["Down", 32],
+  ["Left", 64],
+  ["Right", 128],
+  ["ControlKey", 256],
+  ["C", 1024],
+]);
+
+export function frameInput(isDown, analog = {}) {
+  let buttons = 0;
+  for (const [name, bit] of BITS) {
+    if (isDown(name)) buttons |= bit;
+  }
+  const x = Number(analog.x);
+  const y = Number(analog.y);
+  return {
+    buttons,
+    x: Number.isFinite(x) ? x : 0,
+    y: Number.isFinite(y) ? y : 0,
+    unlimited: analog.unlimited === true,
+  };
+}
