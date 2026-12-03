@@ -438,6 +438,9 @@ export async function prepareRuntime(options = {}) {
     SetNetplayCourse: typeof module._thsss_set_netplay_course === "function"
       ? (difficulty) => module._thsss_set_netplay_course(difficulty | 0)
       : null,
+    SetNetplayLocal: typeof module._thsss_set_netplay_local === "function"
+      ? (seat) => module._thsss_set_netplay_local(seat | 0)
+      : null,
     SetNetplayRoster: typeof module._thsss_set_netplay_roster === "function"
       ? (players, character0, shot0, character1, shot1, character2, shot2) => module._thsss_set_netplay_roster(players >>> 0, character0 | 0, shot0 | 0, character1 | 0, shot1 | 0, character2 | 0, shot2 | 0)
       : null,

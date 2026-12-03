@@ -71,6 +71,10 @@ namespace Thsss.Browser
 
 		private static int wipeFrame = -1;
 
+		private static int netplayLocal;
+
+		private static bool restartEdge;
+
 		private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<StageDataPackage, List<BaseMyPlane>> allies = new System.Runtime.CompilerServices.ConditionalWeakTable<StageDataPackage, List<BaseMyPlane>>();
 
 		private static StageDataPackage activeStage;
@@ -93,6 +97,113 @@ namespace Thsss.Browser
 		public static void SetNetplayCourse(int difficulty)
 		{
 			NetplayDifficulty = difficulty < 0 ? 0 : (difficulty > 5 ? 5 : difficulty);
+		}
+
+		public static void SetNetplayLocal(int seat)
+		{
+			netplayLocal = seat < 0 ? 0 : (seat > 2 ? 2 : seat);
+		}
+
+		public static bool ConsumeRestart()
+		{
+			if (NetplayPlayers <= 1 || !restartEdge)
+			{
+				return false;
+			}
+			restartEdge = false;
+			return true;
+		}
+
+		public static void RestartCoop(StageDataPackage menuStage)
+		{
+			int mixed = unchecked((NetplaySeed < 0 ? 1 : NetplaySeed) * 16777619 ^ frame ^ 0x6C62272E);
+			if (mixed == 0)
+			{
+				mixed = 1;
+			}
+			NetplaySeed = mixed;
+			ghosts.Clear();
+			ghostAnchor.Clear();
+			ghostPhase.Clear();
+			wipeFrame = -1;
+			for (int i = 0; i < 3; i++)
+			{
+				lifeTaps[i] = 0;
+				powerTaps[i] = 0;
+				shiftHeld[i] = false;
+				shotHeld[i] = false;
+			}
+			OpenCoopStage(menuStage);
+		}
+
+		public static Color PlaneTint(BaseMyPlane plane)
+		{
+			if (NetplayPlayers <= 1 || plane == null)
+			{
+				return Color.White;
+			}
+			BaseMyPlane local = SeatAt(activeStage, netplayLocal);
+			if (local == null || object.ReferenceEquals(local, plane))
+			{
+				return Color.White;
+			}
+			float dx = plane.OriginalPosition.X - local.OriginalPosition.X;
+			float dy = plane.OriginalPosition.Y - local.OriginalPosition.Y;
+			if (dx * dx + dy * dy > 6400f)
+			{
+				return Color.White;
+			}
+			return Color.FromArgb(96, Color.White);
+		}
+
+		internal static void DrawGestures(BaseStage view)
+		{
+			StageDataPackage stage = view != null ? view.StageData : null;
+			if (NetplayPlayers <= 1 || stage == null)
+			{
+				return;
+			}
+			int count = SeatCount(stage);
+			for (int i = 0; i < count; i++)
+			{
+				BaseMyPlane plane = SeatAt(stage, i);
+				if (plane == null)
+				{
+					continue;
+				}
+				string label = null;
+				if (lifeTaps[i] >= 3)
+				{
+					label = "L " + lifeTaps[i] + "/5";
+				}
+				else if (powerTaps[i] >= 3)
+				{
+					label = "P " + powerTaps[i] + "/5";
+				}
+				if (label == null)
+				{
+					continue;
+				}
+				view.DrawText(label, new Point((int)plane.OriginalPosition.X - 18, (int)plane.OriginalPosition.Y - 40));
+			}
+		}
+
+		private static BaseMyPlane SeatAt(StageDataPackage stage, int seat)
+		{
+			if (stage == null || stage.MyPlane == null)
+			{
+				return null;
+			}
+			if (seat <= 0)
+			{
+				return stage.MyPlane;
+			}
+			List<BaseMyPlane> roster;
+			if (!allies.TryGetValue(stage, out roster) || seat - 1 >= roster.Count)
+			{
+				return null;
+			}
+			return roster[seat - 1];
 		}
 
 		public static void OpenCoopStage(StageDataPackage menuStage)
@@ -136,6 +247,7 @@ namespace Thsss.Browser
 				merged = (merged & ~1) | Rising(1, seat0, seat1, seat2);
 			}
 			WriteKeys(game.GlobalData.KClass, merged);
+			restartEdge = Rising(2048, seat0, seat1, seat2) != 0;
 			previousSeat0 = seat0;
 			previousSeat1 = seat1;
 			previousSeat2 = seat2;

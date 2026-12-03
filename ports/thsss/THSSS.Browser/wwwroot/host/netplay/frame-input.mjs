@@ -13,6 +13,7 @@ const BITS = Object.freeze([
   ["Right", 128],
   ["ControlKey", 256],
   ["C", 1024],
+  ["R", 2048],
 ]);
 
 export function frameInput(isDown, analog = {}) {

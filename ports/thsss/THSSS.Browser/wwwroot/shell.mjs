@@ -396,6 +396,7 @@ async function startGame() {
       const value = row && row[key];
       return Number.isInteger(value) ? value : 0;
     };
+    if (runtime.host && runtime.host.SetNetplayLocal) runtime.host.SetNetplayLocal(Number.isInteger(options.netplayPlayer) ? options.netplayPlayer : 0);
     if (runtime.host && runtime.host.SetNetplayRoster) {
       runtime.host.SetNetplayRoster(
         options.netplayPlayerCount >>> 0,

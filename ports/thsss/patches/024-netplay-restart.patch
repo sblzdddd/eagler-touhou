@@ -1,0 +1,56 @@
+diff --git a/Shooting/BaseStage.cs b/Shooting/BaseStage.cs
+--- a/Shooting/BaseStage.cs
++++ b/Shooting/BaseStage.cs
+@@ -196,7 +196,7 @@
+ 		Background3D = new BackgroundManager3D(StageData);
+ 		Particle3D = new ParticleManager3D(StageData);
+ 		TimeMain = 0;
+-		StageData.Ran = new MyRandom(0);
++		StageData.Ran = new MyRandom(Thsss.Browser.GameHost.NetplaySeed >= 0 ? Thsss.Browser.GameHost.NetplaySeed : 0);
+ 		StageData.C_History = StageData.PData.C_History.Find(StageData.FindClear);
+ 		StageData.S_History = StageData.PData.S_History.FindAll(StageData.FindScore);
+ 		if (!StageData.OnReplay)
+@@ -397,6 +397,7 @@
+ 			num += ((text[i] == '.') ? 10 : 16);
+ 		}
+ 		DrawText(text, new Point(638 - num, 460));
++		Thsss.Browser.GameHost.DrawGestures(this);
+ 	}
+ 
+ 	public virtual void Drama()
+diff --git a/Shooting/BaseMyPlane.cs b/Shooting/BaseMyPlane.cs
+--- a/Shooting/BaseMyPlane.cs
++++ b/Shooting/BaseMyPlane.cs
+@@ -1221,14 +1221,15 @@
+ 	public override void Show()
+ 	{
+ 		if (Time >= DeadTime && Time != 0)
+ 		{
++			Color tint = Thsss.Browser.GameHost.PlaneTint(this);
+ 			if (Time < UnmatchedTime && Time / 2 % 2 == 0)
+ 			{
+-				SpriteMain.Draw2D(TxtureObject, 1f, 0f, Position, Color.DarkBlue);
++				SpriteMain.Draw2D(TxtureObject, 1f, 0f, Position, Color.FromArgb(tint.A, Color.DarkBlue));
+ 			}
+ 			else
+ 			{
+-				SpriteMain.Draw2D(TxtureObject, 1f, 0f, Position, Color.White);
++				SpriteMain.Draw2D(TxtureObject, 1f, 0f, Position, tint);
+ 			}
+ 			for (int i = 0; i < PowerLevel; i++)
+ 			{
+diff --git a/Shooting/MenuGroup_Pause.cs b/Shooting/MenuGroup_Pause.cs
+--- a/Shooting/MenuGroup_Pause.cs
++++ b/Shooting/MenuGroup_Pause.cs
+@@ -38,6 +38,11 @@
+ 
+ 	public override void ProcessKeys()
+ 	{
++		if (Thsss.Browser.GameHost.ConsumeRestart())
++		{
++			Thsss.Browser.GameHost.RestartCoop(StageData);
++			return;
++		}
+ 		base.ProcessKeys();
+ 		if (!KClass.Key_C)
+ 		{

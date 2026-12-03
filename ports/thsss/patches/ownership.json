@@ -85,6 +85,11 @@
     "Shooting/Game_Main.cs",
     "Shooting/GameState_MainMenu.cs"
   ],
+  "024-netplay-restart.patch": [
+    "Shooting/BaseStage.cs",
+    "Shooting/BaseMyPlane.cs",
+    "Shooting/MenuGroup_Pause.cs"
+  ],
   "023-netplay-coop.patch": [
     "Shooting/BaseMyPlane.cs",
     "Shooting/BaseStage.cs",

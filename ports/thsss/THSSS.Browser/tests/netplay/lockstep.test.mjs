@@ -11,6 +11,7 @@ test("a seat sample keeps the launcher gamepad bit order", () => {
     y: -2,
     unlimited: true,
   });
+  assert.equal(frameInput((name) => name === "R").buttons, 2048);
 });
 
 test("delay lockstep releases a frame only after every seat confirms it", () => {

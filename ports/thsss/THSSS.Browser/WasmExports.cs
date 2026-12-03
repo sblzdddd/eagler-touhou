@@ -343,6 +343,19 @@ namespace Thsss.Browser
 			}
 		}
 
+		[UnmanagedCallersOnly(EntryPoint = "thsss_set_netplay_local")]
+		public static void SetNetplayLocal(int seat)
+		{
+			try
+			{
+				GameHost.SetNetplayLocal(seat);
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+			}
+		}
+
 		[UnmanagedCallersOnly(EntryPoint = "thsss_set_netplay_roster")]
 		public static void SetNetplayRoster(int players, int character0, int shot0, int character1, int shot1, int character2, int shot2)
 		{

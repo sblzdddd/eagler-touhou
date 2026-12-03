@@ -21,6 +21,7 @@
 021-netplay-course.patch
 022-ultra-stage-banner.patch
 023-netplay-coop.patch
+024-netplay-restart.patch
 # Retired Wine-targeted ULP alignment; new target: docs/x87-native-math.md
 #013-float-degree.patch
 #014-float-aim.patch
