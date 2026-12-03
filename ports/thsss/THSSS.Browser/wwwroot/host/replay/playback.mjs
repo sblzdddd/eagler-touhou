@@ -44,6 +44,7 @@ function applyCoop(api, inputs) {
 export function createReplayPlayback({ getRuntime, emit, stopLoop }) {
   let player = null;
   let coop = null;
+  let coopFile = false;
   function host() {
     const runtime = getRuntime();
     return runtime && runtime.host;
@@ -53,7 +54,8 @@ export function createReplayPlayback({ getRuntime, emit, stopLoop }) {
     player = createLocalReplay({
       async inspect(path) {
         const bytes = savedBytes(getRuntime(), path);
-        if (bytes && isCoopReplay(bytes)) return describeCoopReplay(bytes);
+        coopFile = !!(bytes && isCoopReplay(bytes));
+        if (coopFile) return describeCoopReplay(bytes);
         const api = host();
         const text = api && api.InspectReplay && api.InspectReplay(path);
         if (text) {
@@ -115,6 +117,7 @@ export function createReplayPlayback({ getRuntime, emit, stopLoop }) {
       },
       stopLoop,
       async prepare() {
+        if (coopFile) return;
         const deadline = performance.now() + 15000;
         while (performance.now() < deadline) {
           const api = host();
