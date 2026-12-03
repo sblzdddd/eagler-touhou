@@ -444,6 +444,12 @@ export async function prepareRuntime(options = {}) {
     SettleLocal: typeof module._thsss_settle_local === "function"
       ? () => module._thsss_settle_local()
       : null,
+    MatchSettled: typeof module._thsss_match_settled === "function"
+      ? () => module._thsss_match_settled() === 1
+      : null,
+    ReleaseMatch: typeof module._thsss_release_match === "function"
+      ? () => module._thsss_release_match()
+      : null,
     StageFrame: typeof module._thsss_stage_frame === "function"
       ? () => module._thsss_stage_frame()
       : null,

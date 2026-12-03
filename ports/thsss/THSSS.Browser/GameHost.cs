@@ -450,6 +450,16 @@ namespace Thsss.Browser
 			return frame - wipeFrame >= 180;
 		}
 
+		public static bool MatchSettled()
+		{
+			return NetplayPlayers > 1 && wipeFrame >= 0 && frame - wipeFrame >= 180;
+		}
+
+		public static void ReleaseMatch()
+		{
+			NetplayPlayers = 1;
+		}
+
 		public static float BossDamageScale()
 		{
 			if (NetplayPlayers <= 1 || activeStage == null)

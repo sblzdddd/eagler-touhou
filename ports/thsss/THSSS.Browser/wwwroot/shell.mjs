@@ -38,6 +38,7 @@ let lastFrameAt = 0;
 let healthAt = 0;
 let healthTimer = 0;
 let session = null;
+let matchReleased = false;
 let pendingFrames = [];
 let pendingAnalog = null;
 let coopRecord = null;
@@ -51,7 +52,7 @@ function bytesToBase64(bytes) {
 }
 
 function storeCoopReplay() {
-  const bytes = coopRecord && coopRecord.bytes();
+  const bytes = coopRecord && coopRecord.take();
   coopRecord = null;
   const saves = runtime && runtime.saves;
   if (!bytes || !saves) return;
@@ -87,7 +88,7 @@ function emit(event, fields) {
 const musicTransfer = createMusicTransfer({ emit });
 
 const keys = createKeyOwners((name, down) => {
-  if (session || !runtime || !runtime.host) return;
+  if ((session && !matchReleased) || !runtime || !runtime.host) return;
   try {
     runtime.host.OnKey(name, down ? 1 : 0);
   } catch (err) {
@@ -407,6 +408,7 @@ function publishHealth() {
 async function startGame() {
   if (phase === "launched" || starting) return;
   starting = true;
+  matchReleased = false;
   const options = (runtime && runtime.options) || {};
   if (multiplayer && options.netplayMode === "lan") {
     const module = globalThis.Module || (globalThis.Module = {});
@@ -493,6 +495,11 @@ async function startGame() {
           return false;
         }
       }
+      if (matchReleased) {
+        gamepad.presented();
+        touch.presented();
+        return;
+      }
       const apply = (confirmed) => {
         logicFrame = confirmed.frame;
         const mask = (seat) => (confirmed.inputs[seat] && confirmed.inputs[seat].buttons) >>> 0;
@@ -535,6 +542,13 @@ async function startGame() {
     },
     onAfterStep() {
       keys.finishStep();
+      if (!matchReleased && session && runtime.host && runtime.host.MatchSettled && runtime.host.MatchSettled()) {
+        storeCoopReplay();
+        if (runtime.host.ReleaseMatch) runtime.host.ReleaseMatch();
+        pendingFrames = [];
+        pendingAnalog = null;
+        matchReleased = true;
+      }
       if (session && runtime.host && runtime.host.LogicHash) {
         const axis = (seat, which) => runtime.host.SeatAxis ? runtime.host.SeatAxis(seat, which) | 0 : 0;
         if (session && !session.spectator && runtime.host.StageFrame) {

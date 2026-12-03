@@ -357,6 +357,33 @@ namespace Thsss.Browser
 			}
 		}
 
+		[UnmanagedCallersOnly(EntryPoint = "thsss_match_settled")]
+		public static int MatchSettled()
+		{
+			try
+			{
+				return GameHost.MatchSettled() ? 1 : 0;
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+				return 0;
+			}
+		}
+
+		[UnmanagedCallersOnly(EntryPoint = "thsss_release_match")]
+		public static void ReleaseMatch()
+		{
+			try
+			{
+				GameHost.ReleaseMatch();
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+			}
+		}
+
 		[UnmanagedCallersOnly(EntryPoint = "thsss_settle_local")]
 		public static void SettleLocal()
 		{

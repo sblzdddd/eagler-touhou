@@ -21,6 +21,9 @@ test("a coop replay keeps every seat and round-trips", () => {
   assert.equal(decoded.frames[0][1].unlimited, true);
   assert.equal(decoded.frames[1][1].x, new Float32Array([0.25])[0]);
   const description = describeCoopReplay(recorded.bytes());
+  const saved = recorded.take();
+  assert.ok(saved);
+  assert.equal(recorded.take(), null);
   assert.equal(description.character, 0);
   assert.deepEqual(description.stages, [{ id: 1, label: "St1" }]);
 });

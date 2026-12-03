@@ -110,6 +110,7 @@ export function describeCoopReplay(bytes) {
 
 export function createCoopRecorder({ playerCount, difficulty, seed, loadouts }) {
   const frames = [];
+  let taken = false;
   return {
     push(confirmed) {
       if (!confirmed || frames.length >= LIMIT) return;
@@ -127,6 +128,13 @@ export function createCoopRecorder({ playerCount, difficulty, seed, loadouts }) 
     },
     bytes() {
       return encodeCoopReplay({ playerCount, difficulty, seed, loadouts, frames });
+    },
+    take() {
+      if (taken) return null;
+      const bytes = encodeCoopReplay({ playerCount, difficulty, seed, loadouts, frames });
+      if (!bytes) return null;
+      taken = true;
+      return bytes;
     },
   };
 }
