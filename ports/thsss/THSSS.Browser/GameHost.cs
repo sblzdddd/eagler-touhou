@@ -104,6 +104,34 @@ namespace Thsss.Browser
 			netplayLocal = seat < 0 ? 0 : (seat > 2 ? 2 : seat);
 		}
 
+		public static void RewindMatch()
+		{
+			ghosts.Clear();
+			ghostAnchor.Clear();
+			ghostPhase.Clear();
+			Array.Clear(lifeTaps, 0, lifeTaps.Length);
+			Array.Clear(lifeTapFrame, 0, lifeTapFrame.Length);
+			Array.Clear(powerTaps, 0, powerTaps.Length);
+			Array.Clear(powerTapFrame, 0, powerTapFrame.Length);
+			Array.Clear(shiftHeld, 0, shiftHeld.Length);
+			Array.Clear(shotHeld, 0, shotHeld.Length);
+			powerHomes.Clear();
+			allies.Clear();
+			wipeFrame = -1;
+			previousSeat0 = 0;
+			previousSeat1 = 0;
+			previousSeat2 = 0;
+			restartEdge = false;
+			activeStage = null;
+			drivingSeat = -1;
+			driving = null;
+			frame = 0;
+			if (game != null)
+			{
+				game.RewindToSplash();
+			}
+		}
+
 		public static bool ConsumeRestart()
 		{
 			if (NetplayPlayers <= 1 || !restartEdge)

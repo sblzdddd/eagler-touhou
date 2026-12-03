@@ -1,0 +1,17 @@
+diff --git a/Shooting/Game_Main.cs b/Shooting/Game_Main.cs
+--- a/Shooting/Game_Main.cs
++++ b/Shooting/Game_Main.cs
+@@ -1099,6 +1099,13 @@
+ 		}
+ 		return hash;
+ 	}
++	public void RewindToSplash()
++	{
++		PresentState = new GameState_SplashScreen(GlobalData);
++		PresentState.Init();
++		PresentState.BGM_ON();
++	}
++
+ 	public bool NetplayUsesConfirmEdge()
+ 	{
+ 		BaseGameState state = PresentState as BaseGameState;

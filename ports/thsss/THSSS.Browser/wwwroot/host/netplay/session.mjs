@@ -41,6 +41,7 @@ export function createNetplaySession({
   let ackSequence = 0;
   let started = false;
   let simulated = -1;
+  let rewind = false;
   let revision = 0;
   const playback = {
     version: 1,
@@ -158,6 +159,11 @@ export function createNetplaySession({
     get localPlayer() { return localPlayer; },
     get spectator() { return spectator; },
     consume,
+    takeRewind() {
+      const pending = rewind;
+      rewind = false;
+      return pending;
+    },
     start() {
       if (started) return;
       started = true;
@@ -205,7 +211,11 @@ export function createNetplaySession({
         playback.following = true;
       } else if (message.action === "seek") {
         if (message.frame > playback.edge) throw new Error("Spectator seek is outside received history");
-        playback.position = message.frame < simulated ? (simulated < 0 ? 0 : simulated) : message.frame;
+        if (message.frame <= simulated) {
+          simulated = -1;
+          rewind = true;
+        }
+        playback.position = message.frame;
         playback.following = false;
         playback.paused = true;
         playback.seeking = false;

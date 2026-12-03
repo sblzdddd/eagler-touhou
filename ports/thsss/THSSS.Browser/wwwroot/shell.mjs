@@ -417,6 +417,7 @@ async function startGame() {
     practice.configure(Object.assign({}, options, { thpracEnabled: false, touchEnabled: false }));
     if (runtime.host && runtime.host.SetTouchInputEnabled) runtime.host.SetTouchInputEnabled(false);
   }
+  const relaunch = window.__thsssHost === true;
   presentation = await launchRuntime(runtime, {
     onExit() {
       if (healthTimer) window.clearInterval(healthTimer);
@@ -448,6 +449,7 @@ async function startGame() {
         return;
       }
       if (session.spectator) {
+        if (session.takeRewind() && runtime.host && runtime.host.RewindMatch) runtime.host.RewindMatch();
         const batch = session.consume(24);
         if (batch.length === 0) return false;
         for (let index = 0; index < batch.length; index += 1) {
@@ -498,6 +500,7 @@ async function startGame() {
     },
   });
   if (phase === "exited") return;
+  if (relaunch && multiplayer && runtime.host && runtime.host.RewindMatch) runtime.host.RewindMatch();
   phase = "launched";
   healthAt = performance.now();
   const watching = options.netplaySpectator === true;

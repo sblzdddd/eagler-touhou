@@ -100,6 +100,9 @@ test("a spectator receives confirmed history and can leave the live edge", () =>
   assert.deepEqual(played[0].inputs.map((input) => input.buttons), [1, 2]);
   watch.playback({ run: "room1", action: "pause" });
   assert.equal(watch.consume(8).length, 0);
+  watch.playback({ run: "room1", action: "seek", frame: 0 });
+  assert.equal(watch.takeRewind(), true);
+  assert.equal(watch.consume(1).length, 0);
   watch.playback({ run: "room1", action: "play" });
   assert.ok(watch.consume(8).length > 0);
 });

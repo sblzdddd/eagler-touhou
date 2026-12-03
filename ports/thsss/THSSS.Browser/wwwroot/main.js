@@ -438,6 +438,9 @@ export async function prepareRuntime(options = {}) {
     ApplyConfirmedTouch: typeof module._thsss_apply_confirmed_touch === "function"
       ? (seat, x, y, unlimited) => module._thsss_apply_confirmed_touch(seat | 0, x, y, unlimited ? 1 : 0)
       : null,
+    RewindMatch: typeof module._thsss_rewind_match === "function"
+      ? () => module._thsss_rewind_match()
+      : null,
     SetNetplayCourse: typeof module._thsss_set_netplay_course === "function"
       ? (difficulty) => module._thsss_set_netplay_course(difficulty | 0)
       : null,

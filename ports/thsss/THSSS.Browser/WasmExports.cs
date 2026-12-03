@@ -330,6 +330,19 @@ namespace Thsss.Browser
 			}
 		}
 
+		[UnmanagedCallersOnly(EntryPoint = "thsss_rewind_match")]
+		public static void RewindMatch()
+		{
+			try
+			{
+				GameHost.RewindMatch();
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+			}
+		}
+
 		[UnmanagedCallersOnly(EntryPoint = "thsss_apply_confirmed_touch")]
 		public static void ApplyConfirmedTouch(int seat, float dx, float dy, int unlimited)
 		{

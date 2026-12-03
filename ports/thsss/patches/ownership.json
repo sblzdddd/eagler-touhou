@@ -85,6 +85,9 @@
     "Shooting/Game_Main.cs",
     "Shooting/GameState_MainMenu.cs"
   ],
+  "027-netplay-rewind.patch": [
+    "Shooting/Game_Main.cs"
+  ],
   "026-netplay-hash.patch": [
     "Shooting/MyRandom.cs"
   ],
