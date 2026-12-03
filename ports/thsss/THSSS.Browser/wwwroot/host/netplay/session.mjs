@@ -40,6 +40,7 @@ export function createNetplaySession({
   let sequence = 0;
   let ackSequence = 0;
   let started = false;
+  let simulated = -1;
   let revision = 0;
   const playback = {
     version: 1,
@@ -125,12 +126,26 @@ export function createNetplaySession({
     }
   }
 
+  function consume(max) {
+    if (!spectator || playback.paused) return [];
+    drain();
+    const goal = playback.following ? playback.received : Math.min(playback.position, playback.received);
+    const out = [];
+    const limit = Math.max(0, max | 0);
+    while (out.length < limit && simulated < goal) {
+      const next = simulated + 1;
+      const inputs = watch.get(next);
+      if (!inputs) break;
+      simulated = next;
+      out.push({ frame: next, inputs });
+    }
+    if (playback.following) playback.position = simulated < 0 ? 0 : simulated;
+    return out;
+  }
+
   function report() {
     if (!spectator) return null;
-    if (playback.following && !playback.paused && playback.position < playback.received) {
-      const gap = playback.received - playback.position;
-      playback.position += gap > 8 ? Math.ceil(gap / 2) : 1;
-    }
+    drain();
     playback.target = playback.following ? playback.received : playback.position;
     const next = revision + 1;
     if (playback.revision === next) return playback;
@@ -141,6 +156,8 @@ export function createNetplaySession({
 
   return {
     get localPlayer() { return localPlayer; },
+    get spectator() { return spectator; },
+    consume,
     start() {
       if (started) return;
       started = true;
@@ -188,7 +205,7 @@ export function createNetplaySession({
         playback.following = true;
       } else if (message.action === "seek") {
         if (message.frame > playback.edge) throw new Error("Spectator seek is outside received history");
-        playback.position = message.frame;
+        playback.position = message.frame < simulated ? (simulated < 0 ? 0 : simulated) : message.frame;
         playback.following = false;
         playback.paused = true;
         playback.seeking = false;

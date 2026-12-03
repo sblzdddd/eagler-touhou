@@ -405,22 +405,6 @@ async function startGame() {
         rosterValue(2, "character"), rosterValue(2, "shot"),
       );
     }
-    if (options.netplaySpectator === true) {
-      phase = "launched";
-      starting = false;
-      firstFrameSent = true;
-      runtimeInfoSent = true;
-      emit("first-frame", {});
-      emit("runtime-info", { renderer: "webgl2", architecture: "nativeaot-wasm", spectatorPlayback: session.pull() });
-      healthAt = performance.now();
-      healthTimer = window.setInterval(() => {
-        publishHealth();
-        if (!session) return;
-        const report = session.pull();
-        if (report) emit("runtime-info", { spectatorPlayback: report });
-      }, 200);
-      return;
-    }
   }
   await seedSettingIni(runtime);
   practice.configure(options);
@@ -441,10 +425,24 @@ async function startGame() {
       return session != null;
     },
     onBeforeFrame() {
+      const apply = (confirmed) => {
+        logicFrame = confirmed.frame;
+        const mask = (seat) => (confirmed.inputs[seat] && confirmed.inputs[seat].buttons) >>> 0;
+        if (runtime.host && runtime.host.ApplyConfirmed) runtime.host.ApplyConfirmed(mask(0), mask(1), mask(2));
+      };
       if (!session) {
         gamepad.presented();
         touch.presented();
         return;
+      }
+      if (session.spectator) {
+        const batch = session.consume(24);
+        if (batch.length === 0) return false;
+        for (let index = 0; index < batch.length; index += 1) {
+          apply(batch[index]);
+          if (index < batch.length - 1 && runtime.host) runtime.host.Simulate();
+        }
+        return true;
       }
       if (pendingFrames.length === 0) {
         gamepad.presented();
@@ -452,10 +450,7 @@ async function startGame() {
         pendingFrames.push(...session.tick(frameInput((name) => keys.isDown(name))));
       }
       if (pendingFrames.length === 0) return false;
-      const confirmed = pendingFrames.shift();
-      logicFrame = confirmed.frame;
-      const mask = (seat) => (confirmed.inputs[seat] && confirmed.inputs[seat].buttons) >>> 0;
-      if (runtime.host && runtime.host.ApplyConfirmed) runtime.host.ApplyConfirmed(mask(0), mask(1), mask(2));
+      apply(pendingFrames.shift());
     },
     onAfterStep() {
       keys.finishStep();
@@ -491,7 +486,13 @@ async function startGame() {
   if (phase === "exited") return;
   phase = "launched";
   healthAt = performance.now();
-  healthTimer = window.setInterval(publishHealth, 1000);
+  const watching = options.netplaySpectator === true;
+  healthTimer = window.setInterval(() => {
+    publishHealth();
+    if (!watching || !session) return;
+    const report = session.pull();
+    if (report) emit("runtime-info", { renderer: "webgl2", architecture: "nativeaot-wasm", spectatorPlayback: report });
+  }, watching ? 200 : 1000);
 }
 
 async function loadManagedArchive() {
