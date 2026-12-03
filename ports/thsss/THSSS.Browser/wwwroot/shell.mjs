@@ -16,6 +16,7 @@ import { createCoopRecorder } from "./host/replay/coop-replay.mjs";
 import { frameInput } from "./host/netplay/frame-input.mjs";
 import { createNetplaySession } from "./host/netplay/session.mjs";
 import { transportOutcome } from "./host/netplay/transport.mjs";
+import { launchStamp } from "./host/presentation/launch-serial.mjs";
 
 const protocol = "eagler-touhou/1";
 const game = "thsss";
@@ -32,6 +33,7 @@ let starting = false;
 let runtime = null;
 let presentation = null;
 let firstFrameSent = false;
+let launchSerial = null;
 let runtimeInfoSent = false;
 const frameStats = { frames: 0, maxGap: 0 };
 let lastFrameAt = 0;
@@ -238,7 +240,14 @@ async function handle(message) {
     return;
   }
   if (command === "launch") {
+    try {
+      if (Object.hasOwn(message, "launchSerial")) launchSerial = launchStamp(message.launchSerial).launchSerial;
+    } catch (err) {
+      reply(message, false, { error: String(err && err.message || err) });
+      return;
+    }
     if (phase === "launched" || starting) {
+      firstFrameSent = false;
       reply(message, true, {});
       return;
     }
@@ -336,7 +345,7 @@ async function handle(message) {
     starting = false;
     firstFrameSent = false;
     reply(message, true, { presented: true });
-    emit("room-menu", {});
+    emit("room-menu", launchStamp(launchSerial));
     return;
   }
   if (command === "spectator-playback") {
@@ -492,7 +501,7 @@ async function startGame() {
           phase = "ready";
           starting = false;
           firstFrameSent = false;
-          emit("room-menu", {});
+          emit("room-menu", launchStamp(launchSerial));
           return false;
         }
       }
@@ -575,7 +584,7 @@ async function startGame() {
       frameStats.frames += 1;
       if (!firstFrameSent) {
         firstFrameSent = true;
-        emit("first-frame", {});
+        emit("first-frame", launchStamp(launchSerial));
       }
       if (!runtimeInfoSent) {
         runtimeInfoSent = true;

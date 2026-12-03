@@ -116,6 +116,7 @@ try {
     "host/practice/practice-state.mjs": await text(resolve(wwwroot, "host/practice/practice-state.mjs")),
     "host/practice/practice-panel.mjs": await text(resolve(wwwroot, "host/practice/practice-panel.mjs")),
     "host/presentation/frame-step.mjs": await text(resolve(wwwroot, "host/presentation/frame-step.mjs")),
+    "host/presentation/launch-serial.mjs": await text(resolve(wwwroot, "host/presentation/launch-serial.mjs")),
     "host/netplay/frame-input.mjs": await text(resolve(wwwroot, "host/netplay/frame-input.mjs")),
     "host/netplay/lockstep.mjs": await text(resolve(wwwroot, "host/netplay/lockstep.mjs")),
     "host/netplay/packets.mjs": await text(resolve(wwwroot, "host/netplay/packets.mjs")),
