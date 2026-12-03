@@ -589,11 +589,53 @@ namespace Thsss.Browser
 			int hash = unchecked(frame * 16777619 ^ mask);
 			hash = unchecked(hash * 16777619 ^ game.NetplayStamp());
 			hash = unchecked(hash * 16777619 ^ AllyHash());
+			hash = unchecked(hash * 16777619 ^ WorldHash());
 			if (activeStage != null)
 			{
 				hash = unchecked(hash * 16777619 ^ PlaneStateHash(activeStage.MyPlane));
 			}
 			return hash;
+		}
+
+		private static int WorldHash()
+		{
+			if (activeStage == null)
+			{
+				return 0;
+			}
+			int hash = activeStage.Ran == null ? 0 : activeStage.Ran.Stream;
+			hash = MixPositions(hash, activeStage.BulletList);
+			hash = MixPositions(hash, activeStage.MyBulletList);
+			hash = MixPositions(hash, activeStage.ItemList);
+			hash = MixPositions(hash, activeStage.EnemyPlaneList);
+			BaseBossTouhou boss = activeStage.Boss;
+			if (boss != null)
+			{
+				hash = unchecked(hash * 16777619 ^ BitConverter.SingleToInt32Bits(boss.HealthPoint));
+				hash = unchecked(hash * 16777619 ^ BitConverter.SingleToInt32Bits(boss.OriginalPosition.X));
+				hash = unchecked(hash * 16777619 ^ BitConverter.SingleToInt32Bits(boss.OriginalPosition.Y));
+			}
+			return hash;
+		}
+
+		private static int MixPositions(int hash, System.Collections.IEnumerable list)
+		{
+			if (list == null)
+			{
+				return hash;
+			}
+			int count = 0;
+			foreach (BaseObject obj in list)
+			{
+				count++;
+				if (obj == null)
+				{
+					continue;
+				}
+				hash = unchecked(hash * 16777619 ^ BitConverter.SingleToInt32Bits(obj.OriginalPosition.X));
+				hash = unchecked(hash * 16777619 ^ BitConverter.SingleToInt32Bits(obj.OriginalPosition.Y));
+			}
+			return unchecked(hash * 16777619 ^ count);
 		}
 
 		private static int AllyHash()

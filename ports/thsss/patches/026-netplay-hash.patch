@@ -1,0 +1,82 @@
+diff --git a/Shooting/MyRandom.cs b/Shooting/MyRandom.cs
+--- a/Shooting/MyRandom.cs
++++ b/Shooting/MyRandom.cs
+@@ -5,6 +5,8 @@
+ public class MyRandom : Random
+ {
+ 	public int ranValue { get; private set; }
++
++	public int Stream { get; private set; }
+ 
+ 	public MyRandom()
+ 	{
+@@ -22,11 +24,11 @@
+ 		if (THSSS.Observe.RngTape.TryInt(0, 0, 0, out taped))
+ 		{
+ 			ranValue = taped;
+-			return ranValue;
++			return Note(ranValue);
+ 		}
+ #endif
+ 		ranValue = base.Next();
+-		return ranValue;
++		return Note(ranValue);
+ 	}
+ 
+ 	public override int Next(int maxValue)
+@@ -36,11 +38,11 @@
+ 		if (THSSS.Observe.RngTape.TryInt(1, maxValue, 0, out taped))
+ 		{
+ 			ranValue = taped;
+-			return ranValue;
++			return Note(ranValue);
+ 		}
+ #endif
+ 		ranValue = base.Next(maxValue);
+-		return ranValue;
++		return Note(ranValue);
+ 	}
+ 
+ 	public override int Next(int minValue, int maxValue)
+@@ -50,11 +52,11 @@
+ 		if (THSSS.Observe.RngTape.TryInt(2, minValue, maxValue, out taped))
+ 		{
+ 			ranValue = taped;
+-			return ranValue;
++			return Note(ranValue);
+ 		}
+ #endif
+ 		ranValue = base.Next(minValue, maxValue);
+-		return ranValue;
++		return Note(ranValue);
+ 	}
+ 
+ 	public override double NextDouble()
+@@ -64,11 +66,13 @@
+ 		if (THSSS.Observe.RngTape.TryDouble(out taped))
+ 		{
+ 			ranValue = (int)(taped * 100.0);
++			Note(ranValue);
+ 			return taped;
+ 		}
+ #endif
+ 		double num = base.NextDouble();
+ 		ranValue = (int)(num * 100.0);
++		Note(ranValue);
+ 		return num;
+ 	}
+ 
+@@ -76,6 +80,13 @@
+ 	{
+ 		ranValue = 0;
+ 		base.NextBytes(buffer);
++		Note(buffer == null ? 0 : buffer.Length);
++	}
++
++	private int Note(int value)
++	{
++		Stream = unchecked(Stream * 16777619 ^ value);
++		return value;
+ 	}
+ 
+ 	public double NextPMDouble()

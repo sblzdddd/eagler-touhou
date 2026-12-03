@@ -23,6 +23,7 @@
 023-netplay-coop.patch
 024-netplay-restart.patch
 025-netplay-pickups.patch
+026-netplay-hash.patch
 # Retired Wine-targeted ULP alignment; new target: docs/x87-native-math.md
 #013-float-degree.patch
 #014-float-aim.patch

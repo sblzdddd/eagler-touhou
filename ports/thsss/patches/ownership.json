@@ -85,6 +85,9 @@
     "Shooting/Game_Main.cs",
     "Shooting/GameState_MainMenu.cs"
   ],
+  "026-netplay-hash.patch": [
+    "Shooting/MyRandom.cs"
+  ],
   "025-netplay-pickups.patch": [
     "Shooting/ScoreItem_Touhou.cs",
     "Shooting/ScoreItem_Touhou2.cs",
