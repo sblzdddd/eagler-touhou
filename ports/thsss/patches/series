@@ -26,6 +26,7 @@
 026-netplay-hash.patch
 027-netplay-rewind.patch
 028-netplay-settle.patch
+029-netplay-stage.patch
 # Retired Wine-targeted ULP alignment; new target: docs/x87-native-math.md
 #013-float-degree.patch
 #014-float-aim.patch

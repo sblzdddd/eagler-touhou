@@ -106,3 +106,71 @@ test("a spectator receives confirmed history and can leave the live edge", () =>
   watch.playback({ run: "room1", action: "play" });
   assert.ok(watch.consume(8).length > 0);
 });
+
+test("a late spectator starts at the marked stage frame", () => {
+  const room = link(2);
+  const player = createNetplaySession({
+    relayUrl: "ws://127.0.0.1/play?run=stage",
+    playerCount: 2,
+    localPlayer: 0,
+    delay: 0,
+    seed: 3,
+    io: room.io(0),
+  });
+  const other = createNetplaySession({
+    relayUrl: "ws://127.0.0.1/play?run=stage",
+    playerCount: 2,
+    localPlayer: 1,
+    delay: 0,
+    seed: 3,
+    io: room.io(1),
+  });
+  const watch = createNetplaySession({
+    relayUrl: "ws://127.0.0.1/play?run=stage",
+    playerCount: 2,
+    localPlayer: 0,
+    delay: 0,
+    seed: 3,
+    spectator: true,
+    spectatorId: "watch",
+    io: {
+      send() { return false; },
+      poll() { return room.spectator.shift() || null; },
+      sendSpectator() { return false; },
+      hasSpectators() { return false; },
+    },
+  });
+  player.markStage(1);
+  player.tick(press(1));
+  other.tick(press(2));
+  player.tick(press(4));
+  other.tick(press(8));
+  player.tick(press(16));
+  assert.equal(watch.consume(8).length, 0);
+  assert.equal(watch.takeStageJump(), 1);
+  assert.equal(watch.takeRewind(), true);
+  const played = watch.consume(8);
+  assert.equal(played[0].frame, 1);
+  assert.deepEqual(played[0].inputs.map((input) => input.buttons), [4, 8]);
+  watch.markStage(1);
+  assert.equal(watch.takeStageJump(), null);
+  watch.markStage(4);
+  assert.equal(watch.takeStageJump(), 4);
+});
+
+test("three seats release one confirmed frame", () => {
+  const room = link(3);
+  const seats = [0, 1, 2].map((localPlayer) => createNetplaySession({
+    relayUrl: "ws://127.0.0.1/play?run=trio",
+    playerCount: 3,
+    localPlayer,
+    delay: 1,
+    seed: 5,
+    io: room.io(localPlayer),
+  }));
+  const first = seats.map((seat) => seat.tick(press(1)));
+  const second = seats.map((seat, index) => seat.tick(press(1 << index)));
+  const frame = [...first, ...second].find((ready) => ready.length > 0);
+  assert.equal(frame[0].frame, 0);
+  assert.equal(frame[0].inputs.length, 3);
+});

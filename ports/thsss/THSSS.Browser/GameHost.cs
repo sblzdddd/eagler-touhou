@@ -37,6 +37,8 @@ namespace Thsss.Browser
 
 		public static int NetplayDifficulty;
 
+		public static int StageFrame { get; private set; } = -1;
+
 		private static int previousSeat0;
 
 		private static int previousSeat1;
@@ -135,6 +137,7 @@ namespace Thsss.Browser
 			drivingSeat = -1;
 			driving = null;
 			frame = 0;
+			StageFrame = -1;
 			if (game != null)
 			{
 				game.RewindToSplash();
@@ -265,6 +268,16 @@ namespace Thsss.Browser
 				NeedInit = true,
 				SDPswitch = dest
 			};
+			StageFrame = frame + 1;
+		}
+
+		public static void EnterCoopStage(int atFrame)
+		{
+			frame = atFrame < 0 ? 0 : atFrame;
+			if (game != null)
+			{
+				game.EnterCoopStage();
+			}
 		}
 
 		public static void ApplyConfirmed(int seat0, int seat1, int seat2)

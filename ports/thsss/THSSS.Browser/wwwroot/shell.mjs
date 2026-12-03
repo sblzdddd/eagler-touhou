@@ -512,7 +512,9 @@ async function startGame() {
         return;
       }
       if (session.spectator) {
+        const stageJump = session.takeStageJump();
         if (session.takeRewind() && runtime.host && runtime.host.RewindMatch) runtime.host.RewindMatch();
+        if (stageJump != null && runtime.host && runtime.host.EnterCoopStage) runtime.host.EnterCoopStage(stageJump);
         const batch = session.consume(24);
         if (batch.length === 0) return false;
         for (let index = 0; index < batch.length; index += 1) {
@@ -535,6 +537,10 @@ async function startGame() {
       keys.finishStep();
       if (session && runtime.host && runtime.host.LogicHash) {
         const axis = (seat, which) => runtime.host.SeatAxis ? runtime.host.SeatAxis(seat, which) | 0 : 0;
+        if (session && !session.spectator && runtime.host.StageFrame) {
+          const stage = runtime.host.StageFrame();
+          if (stage >= 0) session.markStage(stage);
+        }
         const sample = {
           frame: logicFrame,
           hash: runtime.host.LogicHash() >>> 0,

@@ -330,6 +330,33 @@ namespace Thsss.Browser
 			}
 		}
 
+		[UnmanagedCallersOnly(EntryPoint = "thsss_stage_frame")]
+		public static int StageFrame()
+		{
+			try
+			{
+				return GameHost.StageFrame;
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+				return -1;
+			}
+		}
+
+		[UnmanagedCallersOnly(EntryPoint = "thsss_enter_coop_stage")]
+		public static void EnterCoopStage(int atFrame)
+		{
+			try
+			{
+				GameHost.EnterCoopStage(atFrame);
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+			}
+		}
+
 		[UnmanagedCallersOnly(EntryPoint = "thsss_settle_local")]
 		public static void SettleLocal()
 		{

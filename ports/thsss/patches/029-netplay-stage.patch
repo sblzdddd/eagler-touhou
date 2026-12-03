@@ -1,0 +1,24 @@
+diff --git a/Shooting/Game_Main.cs b/Shooting/Game_Main.cs
+--- a/Shooting/Game_Main.cs
++++ b/Shooting/Game_Main.cs
+@@ -1114,6 +1114,20 @@
+ 		};
+ 	}
+ 
++	public void EnterCoopStage()
++	{
++		if (PresentState == null)
++		{
++			return;
++		}
++		StageDataPackage holder = new StageDataPackage(GlobalData);
++		Thsss.Browser.GameHost.OpenCoopStage(holder);
++		if (holder.StateSwitchData != null)
++		{
++			PresentState.StateSwitchData = holder.StateSwitchData;
++		}
++	}
++
+ 	public void RewindToSplash()
+ 	{
+ 		PresentState = new GameState_SplashScreen(GlobalData);

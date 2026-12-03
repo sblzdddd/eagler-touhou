@@ -42,6 +42,8 @@ export function createNetplaySession({
   let started = false;
   let simulated = -1;
   let rewind = false;
+  let stageFrame = -1;
+  let stageJump = false;
   let revision = 0;
   const playback = {
     version: 1,
@@ -88,6 +90,7 @@ export function createNetplaySession({
     if (packet.type === "spectator" && spectator) {
       if (packet.playerCount !== playerCount || watch.has(packet.frame)) return;
       watch.set(packet.frame, packet.inputs.map((input) => ({ ...input })));
+      if (packet.gameplayAbi === 2) noteStage(packet.frame);
       if (packet.frame > playback.received) {
         playback.received = packet.frame;
         playback.edge = packet.frame;
@@ -118,7 +121,7 @@ export function createNetplaySession({
       const bytes = encodeSpectatorFrame({
         sessionId,
         frame: confirmed.frame,
-        gameplayAbi: 1,
+        gameplayAbi: confirmed.frame === stageFrame ? 2 : 1,
         playerCount,
         inputs: confirmed.inputs,
       });
@@ -127,9 +130,22 @@ export function createNetplaySession({
     }
   }
 
+  function noteStage(frame) {
+    if (!Number.isInteger(frame) || frame < 0 || stageFrame === frame) return;
+    stageFrame = frame;
+    playback.min = frame;
+    playback.nodes = [{ id: 1, kind: "stage", frame, stage: 1, bossSlots: 0 }];
+    if (spectator && simulated < frame - 1) {
+      simulated = frame - 1;
+      stageJump = true;
+      rewind = true;
+    }
+  }
+
   function consume(max) {
     if (!spectator || playback.paused) return [];
     drain();
+    if (stageJump) return [];
     const goal = playback.following ? playback.received : Math.min(playback.position, playback.received);
     const out = [];
     const limit = Math.max(0, max | 0);
@@ -163,6 +179,14 @@ export function createNetplaySession({
       const pending = rewind;
       rewind = false;
       return pending;
+    },
+    markStage(frame) {
+      noteStage(frame);
+    },
+    takeStageJump() {
+      const frame = stageJump ? stageFrame : null;
+      stageJump = false;
+      return frame;
     },
     start() {
       if (started) return;

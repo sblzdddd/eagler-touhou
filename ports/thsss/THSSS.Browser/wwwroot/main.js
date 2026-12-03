@@ -444,6 +444,12 @@ export async function prepareRuntime(options = {}) {
     SettleLocal: typeof module._thsss_settle_local === "function"
       ? () => module._thsss_settle_local()
       : null,
+    StageFrame: typeof module._thsss_stage_frame === "function"
+      ? () => module._thsss_stage_frame()
+      : null,
+    EnterCoopStage: typeof module._thsss_enter_coop_stage === "function"
+      ? (frame) => module._thsss_enter_coop_stage(frame | 0)
+      : null,
     SetNetplayCourse: typeof module._thsss_set_netplay_course === "function"
       ? (difficulty) => module._thsss_set_netplay_course(difficulty | 0)
       : null,
