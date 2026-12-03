@@ -12,6 +12,7 @@ import { createMusicTransfer } from "./host/audio/music-transfer.mjs";
 import { seedSettingIni } from "./host/storage/setting-ini.mjs";
 import { mountPracticePanel } from "./host/practice/practice-panel.mjs";
 import { createReplayPlayback } from "./host/replay/playback.mjs";
+import { createCoopRecorder } from "./host/replay/coop-replay.mjs";
 import { frameInput } from "./host/netplay/frame-input.mjs";
 import { createNetplaySession } from "./host/netplay/session.mjs";
 import { transportOutcome } from "./host/netplay/transport.mjs";
@@ -39,6 +40,35 @@ let healthTimer = 0;
 let session = null;
 let pendingFrames = [];
 let pendingAnalog = null;
+let coopRecord = null;
+
+function bytesToBase64(bytes) {
+  let text = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) {
+    text += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  }
+  return btoa(text);
+}
+
+function storeCoopReplay() {
+  const bytes = coopRecord && coopRecord.bytes();
+  coopRecord = null;
+  const saves = runtime && runtime.saves;
+  if (!bytes || !saves) return;
+  let path = "";
+  for (let slot = 1; slot <= 99; slot += 1) {
+    const candidate = "Replay/thSSS_" + String(slot).padStart(2, "0") + ".sssm";
+    if (!saves[candidate]) {
+      path = candidate;
+      break;
+    }
+  }
+  if (!path) return;
+  const encoded = bytesToBase64(bytes);
+  saves[path] = encoded;
+  const host = runtime.host;
+  if (host && host.WriteUserFile) host.WriteUserFile(path, encoded);
+}
 let logicFrame = -1;
 
 function hosted() {
@@ -294,6 +324,7 @@ async function handle(message) {
       reply(message, false, { error: "Room return is not available" });
       return;
     }
+    storeCoopReplay();
     if (presentation) presentation.stop();
     presentation = null;
     if (session) session.close();
@@ -394,6 +425,14 @@ async function startGame() {
       },
     });
     session.start();
+    if (options.netplaySpectator !== true) {
+      coopRecord = createCoopRecorder({
+        playerCount: options.netplayPlayerCount | 0,
+        difficulty: Number.isInteger(options.netplayDifficulty) ? options.netplayDifficulty : 0,
+        seed: options.netplaySeed >>> 0,
+        loadouts: Array.isArray(options.netplayLoadouts) ? options.netplayLoadouts : [],
+      });
+    }
     if (runtime.host && runtime.host.SetNetplaySeed) runtime.host.SetNetplaySeed(options.netplaySeed >>> 0);
     if (runtime.host && runtime.host.SetNetplayCourse) runtime.host.SetNetplayCourse(Number.isInteger(options.netplayDifficulty) ? options.netplayDifficulty : 0);
     const loadouts = Array.isArray(options.netplayLoadouts) ? options.netplayLoadouts : [];
@@ -420,7 +459,8 @@ async function startGame() {
   }
   const relaunch = window.__thsssHost === true;
   presentation = await launchRuntime(runtime, {
-    onExit() {
+      onExit() {
+      storeCoopReplay();
       if (healthTimer) window.clearInterval(healthTimer);
       healthTimer = 0;
       keys.releaseAll();
@@ -434,6 +474,7 @@ async function startGame() {
     onBeforeFrame() {
       const ended = transportOutcome();
       if (session && ended) {
+        storeCoopReplay();
         const live = session;
         session = null;
         pendingFrames = [];
@@ -455,6 +496,7 @@ async function startGame() {
       const apply = (confirmed) => {
         logicFrame = confirmed.frame;
         const mask = (seat) => (confirmed.inputs[seat] && confirmed.inputs[seat].buttons) >>> 0;
+        if (coopRecord && session && !session.spectator) coopRecord.push(confirmed);
         if (runtime.host && runtime.host.ApplyConfirmed) runtime.host.ApplyConfirmed(mask(0), mask(1), mask(2));
         if (runtime.host && runtime.host.ApplyConfirmedTouch) {
           for (let seat = 0; seat < 3; seat += 1) {

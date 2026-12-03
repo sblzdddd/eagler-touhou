@@ -288,7 +288,7 @@ export const PRODUCT_GAMES = Object.freeze({
             musicSourceDirectories: Object.freeze({ ogg: "BGM" }),
             musicMounts: Object.freeze({ ogg: "/BGM" }),
         }),
-        replay: Object.freeze({ prefix: "thSSS", extensions: Object.freeze(["rpy", "trpy"]) }),
+        replay: Object.freeze({ prefix: "thSSS", extensions: Object.freeze(["rpy", "trpy", "sssm"]) }),
         thpracRuntime: Object.freeze({ session: "native" }),
         multiplayerRuntime: "./runtime/thsss/multiplayer/thsss.html",
         multiplayer: Object.freeze({

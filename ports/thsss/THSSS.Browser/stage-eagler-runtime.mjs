@@ -123,6 +123,7 @@ try {
     "host/netplay/session.mjs": await text(resolve(wwwroot, "host/netplay/session.mjs")),
     "host/netplay/peer-connect.mjs": await text(resolve(wwwroot, "host/netplay/peer-connect.mjs")),
     "host/replay/playback.mjs": await text(resolve(wwwroot, "host/replay/playback.mjs")),
+    "host/replay/coop-replay.mjs": await text(resolve(wwwroot, "host/replay/coop-replay.mjs")),
     "host/replay/describe.mjs": await text(resolve(wwwroot, "host/replay/describe.mjs")),
     "host/replay/local-replay.mjs": await text(resolve(repo, "../../common/browser/local-replay.mjs")),
     "host/audio/music-transfer.mjs": await text(resolve(wwwroot, "host/audio/music-transfer.mjs")),

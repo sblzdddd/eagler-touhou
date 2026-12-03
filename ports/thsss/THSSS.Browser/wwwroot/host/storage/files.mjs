@@ -4,7 +4,7 @@ function normalizeUserPath(path) {
   const replay = text.match(/^(?:replay|Replay)\/([^/]+)$/);
   if (!replay) return null;
   if (
-    /^thSSS_(?:\d{2}|ud[0-9a-f]{4})\.(?:rpy|trpy)$/i.test(replay[1])
+    /^thSSS_(?:\d{2}|ud[0-9a-f]{4})\.(?:rpy|trpy|sssm)$/i.test(replay[1])
     || /^AutoSave\.(?:rpy|trpy)$/i.test(replay[1])
   ) {
     return "Replay/" + replay[1];

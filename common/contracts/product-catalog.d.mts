@@ -121,7 +121,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
         support: Readonly<{highRefreshRate: true; sourceRepository: "https://github.com/sblzdddd/THSSS-WASM"}>;
         package: Readonly<{dataFileId: "game-data"; dataTarget: "/thsss.dat"; rawDataImport: Readonly<{fileNames: readonly string[]}>; musicSourceDirectories: Readonly<{ogg: "BGM"}>; musicMounts: Readonly<{ogg: "/BGM"}>}>;
-        replay: Readonly<{prefix: "thSSS"; extensions: readonly ["rpy", "trpy"]}>;
+        replay: Readonly<{prefix: "thSSS"; extensions: readonly ["rpy", "trpy", "sssm"]}>;
         thpracRuntime: Readonly<{session: "native"}>;
         multiplayerRuntime: "./runtime/thsss/multiplayer/thsss.html";
         multiplayer: Readonly<{

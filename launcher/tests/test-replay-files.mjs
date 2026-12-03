@@ -49,7 +49,7 @@ test("TH128 preserves named user Replays independently of numbered slots", () =>
 });
 
 test("replay files", async () => {
-assert.equal(replayImportAccept, ".zip,.rpy,.rpyx,.th01r,.th02r,.th03r,.th04r,.trpy,.rep");
+assert.equal(replayImportAccept, ".zip,.rpy,.rpyx,.th01r,.th02r,.th03r,.th04r,.trpy,.sssm,.rep");
 assert.equal(isReplayFilePath("replay/replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "replay000.rep"), true);
 assert.equal(isValidReplayName("th075", "../replay000.rep"), false);
@@ -98,6 +98,7 @@ assert.deepEqual(th05NestedImport, {
 }, "archive slot allocation must stay within the selected subdirectory and skip occupied names");
 assert.equal(isValidReplayName("thSSS", "thSSS_01.rpy"), true);
 assert.equal(isValidReplayName("thSSS", "thSSS_01.trpy"), true);
+assert.equal(isValidReplayName("thSSS", "thSSS_01.sssm"), true);
 assert.equal(isValidReplayName("thSSS", "thSSS_ud00af.trpy"), true);
 assert.equal(isReplayFilePath("replay/thSSS_01.trpy"), true);
 assert.equal(allocateReplayName("thSSS", [], "thSSS_01.trpy"), "thSSS_01.trpy");

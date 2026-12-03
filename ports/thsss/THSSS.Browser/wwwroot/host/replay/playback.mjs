@@ -1,5 +1,6 @@
 import { createLocalReplay } from "./local-replay.mjs";
 import { describeReplay } from "./describe.mjs";
+import { decodeCoopReplay, describeCoopReplay, isCoopReplay } from "./coop-replay.mjs";
 
 function storedPath(path) {
   const text = String(path || "").replace(/\\/g, "/").replace(/^\/+/, "");
@@ -28,8 +29,21 @@ function readState(text) {
   };
 }
 
+function applyCoop(api, inputs) {
+  const mask = (seat) => (inputs[seat] && inputs[seat].buttons) >>> 0;
+  if (api.ApplyConfirmed) api.ApplyConfirmed(mask(0), mask(1), mask(2));
+  if (api.ApplyConfirmedTouch) {
+    for (let seat = 0; seat < 3; seat += 1) {
+      const sample = inputs[seat];
+      if (!sample) continue;
+      api.ApplyConfirmedTouch(seat, sample.x || 0, sample.y || 0, sample.unlimited === true);
+    }
+  }
+}
+
 export function createReplayPlayback({ getRuntime, emit, stopLoop }) {
   let player = null;
+  let coop = null;
   function host() {
     const runtime = getRuntime();
     return runtime && runtime.host;
@@ -38,6 +52,8 @@ export function createReplayPlayback({ getRuntime, emit, stopLoop }) {
     if (player) return player;
     player = createLocalReplay({
       async inspect(path) {
+        const bytes = savedBytes(getRuntime(), path);
+        if (bytes && isCoopReplay(bytes)) return describeCoopReplay(bytes);
         const api = host();
         const text = api && api.InspectReplay && api.InspectReplay(path);
         if (text) {
@@ -45,17 +61,54 @@ export function createReplayPlayback({ getRuntime, emit, stopLoop }) {
           if (!description || !Array.isArray(description.stages) || !description.stages.length) throw Error("录像信息无效");
           return description;
         }
-        return describeReplay(savedBytes(getRuntime(), path));
+        return describeReplay(bytes);
       },
       async open(path, stage) {
+        const bytes = savedBytes(getRuntime(), path);
+        if (bytes && isCoopReplay(bytes)) {
+          const replay = decodeCoopReplay(bytes);
+          const api = host();
+          if (!replay || !api || !api.RewindMatch || !api.SetNetplayRoster || !api.Simulate) throw Error("录像原生执行失败");
+          const roster = (seat, key) => {
+            const row = replay.loadouts[seat] || {};
+            return row[key] | 0;
+          };
+          api.SetNetplaySeed && api.SetNetplaySeed(replay.seed >>> 0);
+          api.SetNetplayCourse && api.SetNetplayCourse(replay.difficulty | 0);
+          api.SetNetplayRoster(replay.playerCount, roster(0, "character"), roster(0, "shot"), roster(1, "character"), roster(1, "shot"), roster(2, "character"), roster(2, "shot"));
+          api.RewindMatch();
+          coop = { replay, cursor: 0 };
+          return;
+        }
+        coop = null;
         const api = host();
         if (!api || !api.OpenReplay || api.OpenReplay(path, stage) !== 1) throw Error("录像原生执行失败");
       },
       step(render) {
+        if (coop) {
+          const api = host();
+          if (!api || !api.Simulate) return false;
+          if (coop.cursor < coop.replay.frames.length) {
+            applyCoop(api, coop.replay.frames[coop.cursor]);
+            coop.cursor += 1;
+            api.Simulate();
+          }
+          if (render && api.Draw) api.Draw(1);
+          return true;
+        }
         const api = host();
         return !!(api && api.ReplayStep && api.ReplayStep(render ? 1 : 0) === 1);
       },
       state() {
+        if (coop) {
+          return {
+            frame: coop.cursor,
+            total: coop.replay.frames.length,
+            ended: coop.cursor >= coop.replay.frames.length,
+            stage: 1,
+            startStage: 1,
+          };
+        }
         const api = host();
         if (!api || !api.ReplayState) throw Error("录像原生执行失败");
         return readState(api.ReplayState());
@@ -92,6 +145,7 @@ export function createReplayPlayback({ getRuntime, emit, stopLoop }) {
     close() {
       if (player) player.close();
       player = null;
+      coop = null;
     },
   };
 }
