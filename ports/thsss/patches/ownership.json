@@ -85,6 +85,13 @@
     "Shooting/Game_Main.cs",
     "Shooting/GameState_MainMenu.cs"
   ],
+  "032-netplay-challenge.patch": [
+    "Shooting/BaseMyPlane.cs",
+    "Shooting/MyLife_Line.cs",
+    "Shooting/BaseSpell.cs",
+    "Shooting/BulletRemover.cs",
+    "Shooting/BulletRemover_Small.cs"
+  ],
   "031-netplay-clear.patch": [
     "Shooting/EndStage.cs"
   ],

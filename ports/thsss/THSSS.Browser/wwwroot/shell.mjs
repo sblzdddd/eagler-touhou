@@ -437,6 +437,7 @@ async function startGame() {
     }
     if (runtime.host && runtime.host.SetNetplaySeed) runtime.host.SetNetplaySeed(options.netplaySeed >>> 0);
     if (runtime.host && runtime.host.SetNetplayCourse) runtime.host.SetNetplayCourse(Number.isInteger(options.netplayDifficulty) ? options.netplayDifficulty : 0);
+    if (runtime.host && runtime.host.SetChallenge) runtime.host.SetChallenge(options.netplayChallengeMode === true, options.netplayChallengeKeepBullets === true);
     const loadouts = Array.isArray(options.netplayLoadouts) ? options.netplayLoadouts : [];
     const rosterValue = (index, key) => {
       const row = loadouts[index];

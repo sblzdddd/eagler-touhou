@@ -423,6 +423,19 @@ namespace Thsss.Browser
 			}
 		}
 
+		[UnmanagedCallersOnly(EntryPoint = "thsss_set_challenge")]
+		public static void SetChallenge(int enabled, int keepBullets)
+		{
+			try
+			{
+				GameHost.SetChallenge(enabled != 0, keepBullets != 0);
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+			}
+		}
+
 		[UnmanagedCallersOnly(EntryPoint = "thsss_set_netplay_course")]
 		public static void SetNetplayCourse(int difficulty)
 		{

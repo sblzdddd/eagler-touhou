@@ -456,6 +456,9 @@ export async function prepareRuntime(options = {}) {
     EnterCoopStage: typeof module._thsss_enter_coop_stage === "function"
       ? (frame) => module._thsss_enter_coop_stage(frame | 0)
       : null,
+    SetChallenge: typeof module._thsss_set_challenge === "function"
+      ? (enabled, keepBullets) => module._thsss_set_challenge(enabled ? 1 : 0, keepBullets ? 1 : 0)
+      : null,
     SetNetplayCourse: typeof module._thsss_set_netplay_course === "function"
       ? (difficulty) => module._thsss_set_netplay_course(difficulty | 0)
       : null,

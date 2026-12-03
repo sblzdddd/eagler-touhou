@@ -77,6 +77,14 @@ namespace Thsss.Browser
 
 		private static int netplayLocal;
 
+		private static readonly Dictionary<BaseMyPlane, int> deaths = new Dictionary<BaseMyPlane, int>();
+
+		public static bool Challenge { get; private set; }
+
+		public static bool ChallengeKeepBullets { get; private set; }
+
+		public static bool RemoveBullets => !Challenge || !ChallengeKeepBullets;
+
 		private static bool restartEdge;
 
 		private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<StageDataPackage, List<BaseMyPlane>> allies = new System.Runtime.CompilerServices.ConditionalWeakTable<StageDataPackage, List<BaseMyPlane>>();
@@ -132,6 +140,7 @@ namespace Thsss.Browser
 			allies.Clear();
 			wipeFrame = -1;
 			stageCleared = false;
+			deaths.Clear();
 			previousSeat0 = 0;
 			previousSeat1 = 0;
 			previousSeat2 = 0;
@@ -170,6 +179,7 @@ namespace Thsss.Browser
 			ghostPhase.Clear();
 			wipeFrame = -1;
 			stageCleared = false;
+			deaths.Clear();
 			for (int i = 0; i < 3; i++)
 			{
 				lifeTaps[i] = 0;
@@ -423,9 +433,36 @@ namespace Thsss.Browser
 			return NetplayPlayers > 1 ? 40 : 20;
 		}
 
+		public static void SetChallenge(bool enabled, bool keepBullets)
+		{
+			Challenge = enabled;
+			ChallengeKeepBullets = enabled && keepBullets;
+		}
+
+		public static void CountDeath(BaseMyPlane plane)
+		{
+			if (!Challenge || plane == null)
+			{
+				return;
+			}
+			int count;
+			deaths.TryGetValue(plane, out count);
+			deaths[plane] = count + 1;
+		}
+
+		public static int DeathCount(BaseMyPlane plane)
+		{
+			int count;
+			if (plane == null || !deaths.TryGetValue(plane, out count))
+			{
+				return 0;
+			}
+			return count;
+		}
+
 		public static bool WillGhost(BaseMyPlane plane)
 		{
-			return NetplayPlayers > 1 && plane != null && plane.Life <= 0 && !ghosts.Contains(plane);
+			return !Challenge && NetplayPlayers > 1 && plane != null && plane.Life <= 0 && !ghosts.Contains(plane);
 		}
 
 		public static void EnterGhost(BaseMyPlane plane)
