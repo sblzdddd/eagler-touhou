@@ -28,6 +28,7 @@
 028-netplay-settle.patch
 029-netplay-stage.patch
 030-netplay-fade.patch
+031-netplay-clear.patch
 # Retired Wine-targeted ULP alignment; new target: docs/x87-native-math.md
 #013-float-degree.patch
 #014-float-aim.patch

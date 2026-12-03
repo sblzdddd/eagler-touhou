@@ -1,0 +1,11 @@
+diff --git a/Shooting/EndStage.cs b/Shooting/EndStage.cs
+--- a/Shooting/EndStage.cs
++++ b/Shooting/EndStage.cs
+@@ -45,6 +45,7 @@
+ 		{
+ 			return;
+ 		}
++		Thsss.Browser.GameHost.NoteRunEnd((!nextInit && StageData.OnPractice) ? "GameSetMenu" : nextState);
+ 		BGM_Player.Volume = tempVolumn;
+ 		if (nextInit)
+ 		{

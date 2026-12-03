@@ -73,6 +73,8 @@ namespace Thsss.Browser
 
 		private static int wipeFrame = -1;
 
+		private static bool stageCleared;
+
 		private static int netplayLocal;
 
 		private static bool restartEdge;
@@ -129,6 +131,7 @@ namespace Thsss.Browser
 			powerHomes.Clear();
 			allies.Clear();
 			wipeFrame = -1;
+			stageCleared = false;
 			previousSeat0 = 0;
 			previousSeat1 = 0;
 			previousSeat2 = 0;
@@ -166,6 +169,7 @@ namespace Thsss.Browser
 			ghostAnchor.Clear();
 			ghostPhase.Clear();
 			wipeFrame = -1;
+			stageCleared = false;
 			for (int i = 0; i < 3; i++)
 			{
 				lifeTaps[i] = 0;
@@ -464,9 +468,21 @@ namespace Thsss.Browser
 			return frame - wipeFrame >= 180;
 		}
 
+		public static void NoteRunEnd(string next)
+		{
+			if (NetplayPlayers <= 1 || stageCleared || next == null)
+			{
+				return;
+			}
+			if (next == "All" || next == "FinalReplaySaveMenu" || next == "GameSetMenu" || next == "MainMenu")
+			{
+				stageCleared = true;
+			}
+		}
+
 		public static bool MatchSettled()
 		{
-			return NetplayPlayers > 1 && wipeFrame >= 0 && frame - wipeFrame >= 180;
+			return NetplayPlayers > 1 && (stageCleared || (wipeFrame >= 0 && frame - wipeFrame >= 180));
 		}
 
 		public static void ReleaseMatch()
