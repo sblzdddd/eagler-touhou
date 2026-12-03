@@ -1,0 +1,25 @@
+diff --git a/Shooting/Game_Main.cs b/Shooting/Game_Main.cs
+--- a/Shooting/Game_Main.cs
++++ b/Shooting/Game_Main.cs
+@@ -1099,6 +1099,21 @@
+ 		}
+ 		return hash;
+ 	}
++	public void SettleLocal()
++	{
++		BaseGameState state = PresentState as BaseGameState;
++		if (state == null || state.StageData == null)
++		{
++			return;
++		}
++		state.StateSwitchData = new StateSwitchDataPackage
++		{
++			NextState = "GameOverMenu",
++			NeedInit = true,
++			SDPswitch = new StageDataPackage(GlobalData)
++		};
++	}
++
+ 	public void RewindToSplash()
+ 	{
+ 		PresentState = new GameState_SplashScreen(GlobalData);

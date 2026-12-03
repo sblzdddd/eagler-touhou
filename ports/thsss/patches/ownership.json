@@ -85,6 +85,9 @@
     "Shooting/Game_Main.cs",
     "Shooting/GameState_MainMenu.cs"
   ],
+  "028-netplay-settle.patch": [
+    "Shooting/Game_Main.cs"
+  ],
   "027-netplay-rewind.patch": [
     "Shooting/Game_Main.cs"
   ],

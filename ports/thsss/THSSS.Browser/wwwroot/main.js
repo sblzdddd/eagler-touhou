@@ -441,6 +441,9 @@ export async function prepareRuntime(options = {}) {
     RewindMatch: typeof module._thsss_rewind_match === "function"
       ? () => module._thsss_rewind_match()
       : null,
+    SettleLocal: typeof module._thsss_settle_local === "function"
+      ? () => module._thsss_settle_local()
+      : null,
     SetNetplayCourse: typeof module._thsss_set_netplay_course === "function"
       ? (difficulty) => module._thsss_set_netplay_course(difficulty | 0)
       : null,

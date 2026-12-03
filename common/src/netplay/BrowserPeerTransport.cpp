@@ -812,7 +812,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             maxReceivedPackets: 16384, maxReceivedBytes: 16 * 1024 * 1024,
             localPlayer, playerCount, tag, legacyGlobal,
             controlLabel: `${tag}-control`, inputLabel: `${tag}-input`,
-            route: null, failed: false, disconnected: false, error: String(), closed: false,
+            route: null, failed: false, disconnected: false, remoteLeft: false, error: String(), closed: false,
             channelEvents: [],
             spectatorCount: Math.max(0, Number(Module.eaglerOptions?.netplaySpectatorCount) || 0),
             retainSpectatorHistory: !!stageSpectatorHistory && localPlayer === 0,
@@ -854,6 +854,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 // Closed SCTP channels cannot be reopened by an ICE restart.
                 // Keep the world intact and report a connection-ended state.
                 this.disconnected = true;
+                this.remoteLeft = notify === false;
                 this.routeSwitchHud?.remove();
                 clearTimeout(this.rtcReplaceTimer);
                 this.closePreparedRtc();

@@ -14,6 +14,7 @@ import { mountPracticePanel } from "./host/practice/practice-panel.mjs";
 import { createReplayPlayback } from "./host/replay/playback.mjs";
 import { frameInput } from "./host/netplay/frame-input.mjs";
 import { createNetplaySession } from "./host/netplay/session.mjs";
+import { transportOutcome } from "./host/netplay/transport.mjs";
 
 const protocol = "eagler-touhou/1";
 const game = "thsss";
@@ -431,6 +432,26 @@ async function startGame() {
       return session != null;
     },
     onBeforeFrame() {
+      const ended = transportOutcome();
+      if (session && ended) {
+        const live = session;
+        session = null;
+        pendingFrames = [];
+        pendingAnalog = null;
+        live.close();
+        if (ended === "settle") {
+          if (runtime.host && runtime.host.SettleLocal) runtime.host.SettleLocal();
+        } else {
+          if (presentation) presentation.stop();
+          presentation = null;
+          keys.releaseAll();
+          phase = "ready";
+          starting = false;
+          firstFrameSent = false;
+          emit("room-menu", {});
+          return false;
+        }
+      }
       const apply = (confirmed) => {
         logicFrame = confirmed.frame;
         const mask = (seat) => (confirmed.inputs[seat] && confirmed.inputs[seat].buttons) >>> 0;

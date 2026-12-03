@@ -6,6 +6,11 @@ function state() {
   return globalThis.__eaglerPeerTransport || null;
 }
 
+export function transportOutcome(current = state()) {
+  if (!current || current.closed || current.disconnected !== true) return null;
+  return current.remoteLeft === true ? "settle" : "room";
+}
+
 export function sendPacket(bytes) {
   const current = state();
   const payload = bytes instanceof Uint8Array ? bytes : null;

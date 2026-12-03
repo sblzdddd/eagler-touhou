@@ -104,6 +104,15 @@ namespace Thsss.Browser
 			netplayLocal = seat < 0 ? 0 : (seat > 2 ? 2 : seat);
 		}
 
+		public static void SettleLocal()
+		{
+			NetplayPlayers = 1;
+			if (game != null)
+			{
+				game.SettleLocal();
+			}
+		}
+
 		public static void RewindMatch()
 		{
 			ghosts.Clear();

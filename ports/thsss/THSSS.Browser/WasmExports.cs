@@ -330,6 +330,19 @@ namespace Thsss.Browser
 			}
 		}
 
+		[UnmanagedCallersOnly(EntryPoint = "thsss_settle_local")]
+		public static void SettleLocal()
+		{
+			try
+			{
+				GameHost.SettleLocal();
+			}
+			catch (Exception ex)
+			{
+				Report(ex);
+			}
+		}
+
 		[UnmanagedCallersOnly(EntryPoint = "thsss_rewind_match")]
 		public static void RewindMatch()
 		{
