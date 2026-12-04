@@ -246,6 +246,33 @@ if (runtimeOption) {
       throw new Error("New game resources require Hosted metadata for an External site");
     }
     for (const [game, entry] of Object.entries(additions.games)) {
+      if (game === "th075" && Object.hasOwn(hostManifest.games, game) && Object.hasOwn(runtimeRelease.games, game)) {
+        const old = hostManifest.games[game];
+        const previous = old.th075MultiplayerAssets;
+        const next = entry.th075MultiplayerAssets;
+        if (!previous || !next || !/^assets\/th075mp\/[a-f0-9]{64}\.json$/.test(next.path) ||
+            next.path !== `assets/th075mp/${next.sha256}.json` ||
+            !isDeepStrictEqual(entry, {...old, th075MultiplayerAssets: next})) {
+          throw new Error("th075: split index migration changes unrelated metadata");
+        }
+        const oldBytes = await readFile(resolve(appRoot, previous.path));
+        const nextBytes = await readFile(resolve(resources, next.path));
+        const before = JSON.parse(oldBytes);
+        const after = JSON.parse(nextBytes);
+        const {gameplayIdentity, ...unchanged} = after;
+        if (createHash("sha256").update(oldBytes).digest("hex") !== previous.sha256 ||
+            createHash("sha256").update(nextBytes).digest("hex") !== next.sha256 ||
+            Object.hasOwn(before, "gameplayIdentity") ||
+            !/^eagler-touhou\/th075-netplay\/1:[a-f0-9]{64}$/.test(gameplayIdentity ?? "") ||
+            !isDeepStrictEqual(before, unchanged)) {
+          throw new Error("th075: split index migration must only add gameplayIdentity");
+        }
+        await mkdir(dirname(resolve(appRoot, next.path)), {recursive: true});
+        await copyFile(resolve(resources, next.path), resolve(appRoot, next.path));
+        deployment.files.push({path: next.path, ...await fileIdentity(resolve(appRoot, next.path))});
+        hostManifest.games[game] = entry;
+        continue;
+      }
       if (!Object.hasOwn(runtimeRelease.games, game) || Object.hasOwn(hostManifest.games, game) ||
           entry.package?.descriptor !== `${game}.package.json`) {
         throw new Error(`${game}: expected Hosted metadata for a new Runtime`);
@@ -307,6 +334,8 @@ if (runtimeOption) {
   runtimeUpdate = { manifestSha256: createHash("sha256").update(manifestBytes).digest("hex"), games };
 }
 
+const th128Compatibility = hostManifest.games.th128?.offlineCompatibility;
+if (th128Compatibility) th128Compatibility.requiredShared = [...PRODUCT_GAMES.th128.requiredShared];
 if (publishTh128Languages || th128OriginalPackage) hostManifest = validateSiteManifest(addPublishedTh128Languages(hostManifest));
 if (th128OriginalPackage) {
   const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");

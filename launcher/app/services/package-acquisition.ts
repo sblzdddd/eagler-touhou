@@ -18,6 +18,8 @@ import type {SiteManifest, SiteGameData} from '../../src/contracts/site-manifest
 import {RELEASE_CATALOG_FILE, type ReleaseCatalog} from '../../src/contracts/release-catalog.mts';
 import type {CurrentPackageGeneration, InstalledPackageGeneration, PackageDescriptor, InstalledPackageResult} from '../../src/contracts/package-read-models.mts';
 import type {MusicMode} from '../../src/launcher/game-preferences.mts';
+import {createMultiplayerPreferenceStore, type MultiplayerPreferenceStorage, type MultiplayerResourceMode} from '../../src/launcher/multiplayer-preferences.mts';
+import {resourcePreparationModes} from './resource-preparation';
 import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import type {TransferPresentation} from '../../src/launcher/app-types.mts';
 import {createRawDataImportPackageDescriptor, rawDataImportHashMatches, rawDataImportMatchesFileName, rawDataImportSizeMatches} from '../../src/launcher/raw-data-import.mts';
@@ -121,7 +123,8 @@ function requiredShared(game: GameId) {const product = PRODUCT_GAMES[game]; retu
  * installer remain sole mutation owners; this adapter does not invent a store,
  * a descriptor policy, or permission for an imported executable Runtime. */
 export function createPackageAcquisition({metadata, baseUrl, translate: t, fetchImpl = globalThis.fetch,
-  network, dependencies, getGameLanguage = () => 'ja', getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, onOriginalMusicFailure, testBuild = new URL(baseUrl).searchParams.has('test')}: {
+  network, dependencies, storage, getGameLanguage = () => 'ja', getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, onOriginalMusicFailure, testBuild = new URL(baseUrl).searchParams.has('test')}: {
+  storage?: MultiplayerPreferenceStorage | null;
   getGameLanguage?: (game: GameId) => string;
   getGameVersion?: (game: GameId) => GameVersion;
   metadata: PreparationMetadata;
@@ -136,6 +139,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   onOriginalMusicFailure?(game: GameId, reason: string): void;
   testBuild?: boolean;
 }) {
+  const resourcePreferences = createMultiplayerPreferenceStore({storage});
   const deps: PackageAcquisitionDependencies = {readCurrent: readCurrentPackageGeneration, installPublished: installPublishedPackage,
     repairInstalled: repairInstalledPackage,
     installAcquired: installPackageFromAcquisition, installZip: installParsedPackageZip, parseZip: parsePackageZip,
@@ -486,11 +490,24 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     }
     checkPreparationAbort(signal);return null;
   }
-  async function reuseSharedFonts(generation:InstalledPackageGeneration,targets:readonly string[],signal?:AbortSignal) {
+  async function fetchSharedFont(game:GameId,target:string,signal?:AbortSignal) {
+    checkPreparationAbort(signal);
+    const shared = metadata.getSnapshot().siteManifest?.shared;
+    if (shared?.resourceMode === 'import') return null;
+    const path = target === '/msgothic.ttc' ? shared?.vanillaFont : shared?.unicodeFont;
+    const response = await getPackageFetch(game)(new URL(path ?? 'shared' + target, baseUrl), {signal, cache: 'reload'});
+    if (!response.ok) throw Error(`HTTP ${response.status}`);
+    const font = await response.blob();
+    if (!await validSharedFont(font)) throw Error('Invalid font response');
+    return font;
+  }
+  async function reuseSharedFonts(generation:InstalledPackageGeneration,targets:readonly string[],signal?:AbortSignal,download=false) {
     const descriptor=structuredClone(generation.descriptor),payloads=new Map<string,Blob>();
     for(const target of targets) {
       if(descriptor.base.files.some(id=>descriptor.files[id].target===target && generation.files[id]?.objectId))continue;
-      const font=await readSharedFont(target,signal,generation.game);if(!font)continue;
+      const font=await readSharedFont(target,signal,generation.game) ?? (download
+        ? await fetchSharedFont(generation.game,target,signal).catch(() => {checkPreparationAbort(signal);return null;}) : null);
+      if(!font)continue;
       const hash=await sha256Hex(new Uint8Array(await font.arrayBuffer()));checkPreparationAbort(signal);
       const id=Object.keys(descriptor.files).find(id=>descriptor.files[id].target===target)??`shared-font-${target.slice(1).replace(/[^a-z0-9]/gi,'-')}-${hash.slice(0,16)}`;
       descriptor.files[id]={target,source:target.slice(1),revision:hash,sha256:hash,bytes:font.size};
@@ -507,21 +524,15 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     if (!originalFileNames(game).length) throw Error(t('package.originalUnavailable'));
     const host = metadata.getSnapshot().siteManifest;
     const expected = host?.games[game]?.gameData;
-    const {fontTargets, optionalFontTargets} = retailFontTargets(game);
+    const fontPolicy = retailFontTargets(game);
+    const deferFonts = game === 'th128' && host?.shared.resourceMode === 'import';
+    const fontTargets = deferFonts ? [] : fontPolicy.fontTargets;
+    const optionalFontTargets = deferFonts ? fontPolicy.fontTargets : fontPolicy.optionalFontTargets;
     async function loadFont(target: string) {
       checkPreparationAbort(signal);
       const cached=await readSharedFont(target,signal,game);if(cached)return cached;
-      const shared = metadata.getSnapshot().siteManifest?.shared;
-      if (shared?.resourceMode === 'import') return null;
-      const path = target === '/msgothic.ttc' ? shared?.vanillaFont : shared?.unicodeFont;
       try {
-        // Download-capable Hosts may provide conventional same-origin paths.
-        // Never reuse a stale failed redirect.
-        const response = await getPackageFetch(game)(new URL(path ?? 'shared' + target, baseUrl), {signal, cache: 'reload'});
-        if (!response.ok) throw Error(`HTTP ${response.status}`);
-        const font = await response.blob();
-        if (!await validSharedFont(font)) throw Error('Invalid font response');
-        return font;
+        return await fetchSharedFont(game,target,signal);
       } catch (error) {
         checkPreparationAbort(signal);
         if (fontTargets.includes(target)) throw Error(`${target.slice(1)}: ${preparationErrorText(error)}`, {cause: error});
@@ -555,22 +566,10 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   }
   async function importOriginal(game: GameId, inputs: readonly RetailInput[], {signal, onProgress, archivePassword}: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
     if (!indexedDBAvailable()) throw Error(t('package.indexedDbUnavailable'));
-    if (game !== 'th13' && game !== 'th128') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
+    if (game !== 'th13') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
     const current = (await readCurrent(game)).generation;
     const {descriptor, payloads} = await convertOriginal(game, inputs, archivePassword, signal, onProgress);
     const desired = new Set(payloads.keys());
-    // A second selection may contain only the soundtrack. Keep verified files
-    // from the same original DAT when the new selection doesn't replace them.
-    if (game === 'th128' && current && descriptor.files['game-data'].sha256 === current.descriptor.files['game-data']?.sha256) {
-      for (const id of current.descriptor.components.ogg?.files ?? []) {
-        if (current.files[id]?.objectId && !Object.values(descriptor.files).some(row => row.target === current.descriptor.files[id].target)) {
-          descriptor.files[id] = current.descriptor.files[id];
-          descriptor.components.ogg ??= {type: 'ogg', files: []};
-          descriptor.components.ogg.files!.push(id);
-          desired.add(id);
-        }
-      }
-    }
     const result = await deps.installAcquired({descriptor, desiredFileIds: [...desired], source: 'local',
       reuseCurrent: true, expectedGenerationId: current?.id ?? null, signal,
       acquire: async id => payloads.get(id) ?? null,
@@ -586,6 +585,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     signal?.addEventListener('abort', cancel, {once: true}); if (signal?.aborted) cancel();
     let state: OriginalMusicProgress = {generation: null, name: '', completed: 0, total: 0, done: false, error: null};
     let verifier: ReturnType<typeof reuseVerifiedPackageObjects> | undefined, readyPublished = false;
+    let retained: InstalledPackageGeneration | null = null;
+    const retainedPayloads = new Map<string, Blob>();
     const publish = (patch: Partial<OriginalMusicProgress>) => {state = {...state, ...patch}; for (const listener of listeners) listener();};
     let resolveReady!: (generation: InstalledPackageGeneration) => void, rejectReady!: (error: unknown) => void;
     const ready = new Promise<InstalledPackageGeneration>((resolve, reject) => {resolveReady = resolve; rejectReady = reject;});
@@ -609,8 +610,31 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     task.done = originalConversion.then(() => convertOriginal(game, inputs, archivePassword, controller.signal, onProgress,
       async ({descriptor, payloads}, track) => {
         const previous = state.generation;
-        const result = await deps.installAcquired({descriptor, desiredFileIds: [...payloads.keys()], source: 'local',
-          reuseCurrent: !!previous, expectedGenerationId: previous?.id, verifyObject: verifier?.verify, signal: controller.signal,
+        const current = previous ?? (await readCurrent(game)).generation;
+        if (!previous && current) {
+          const data = descriptor.runtimeRequirement?.dataFile, oldData = current.descriptor.runtimeRequirement?.dataFile;
+          if (data && oldData && descriptor.files[data]?.sha256 === current.descriptor.files[oldData]?.sha256) retained = current;
+        }
+        const desired = new Set(payloads.keys());
+        for (const id of retained?.descriptor.components.ogg?.files ?? []) {
+          const row = retained!.descriptor.files[id];
+          if (retained!.files[id]?.objectId && !Object.values(descriptor.files).some(next => next.target === row.target)) {
+            const retainedId = Object.hasOwn(descriptor.files, id) ? `retained-${id}` : id;
+            if (retainedId !== id) {
+              if (!retainedPayloads.has(retainedId)) {
+                const object = await readPackageObject(retained!.files[id].objectId);
+                if (!object) throw Error(t('package.objectNotPersisted'));
+                retainedPayloads.set(retainedId, object.blob ?? new Blob([object.data!]));
+              }
+              payloads.set(retainedId, retainedPayloads.get(retainedId)!);
+            }
+            descriptor.files[retainedId] = row;
+            descriptor.components.ogg ??= {type: 'music', files: []};
+            descriptor.components.ogg.files!.push(retainedId); desired.add(retainedId);
+          }
+        }
+        const result = await deps.installAcquired({descriptor, desiredFileIds: [...desired], source: 'local',
+          reuseCurrent: true, expectedGenerationId: current?.id ?? null, verifyObject: verifier?.verify, signal: controller.signal,
           acquire: async id => payloads.get(id) ?? null});
         if (verifier) verifier.remember(result.generation); else verifier = reuseVerifiedPackageObjects(result.generation);
         publish({...track, generation: result.generation});
@@ -684,7 +708,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       if (normalizeGameVersion(importedVersion) === "beauty") parsed.descriptor = {...parsed.descriptor, gameVersion: "beauty"};
       const targets = new Set(parsed.descriptor.base.files.map(id => parsed.descriptor.files[id]?.target));
       const missing = requiredShared(game).find(path => !targets.has(path));
-      if (missing) throw new Error(t('package.missingRequiredResource', {resource: missing.slice(1)}));
+      // Older TH12.8 ZIPs contain DATA and sound, with shared fonts installed separately.
+      if (missing && game !== 'th128') throw new Error(t('package.missingRequiredResource', {resource: missing.slice(1)}));
       // Historical modern-format ZIPs can carry runtime/runtimes. Accept the
       // descriptor; App-managed execution and FS code exclusion are separate.
       progress(request, 'package.importingSimple');
@@ -722,7 +747,9 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   async function installedResult(installed: CurrentPackageGeneration, request: AcquisitionRequest): Promise<PackageAcquisitionResult> {
     if (!installed.generation) throw new Error('Installed package is unavailable');
     const game = gameIdForProduct(request.productId);
-    if (originalResourcesRequireImport(metadata.getSnapshot().siteManifest, game)) return {kind:'managed',generation:installed.generation,deferredUpdate:null};
+    if (originalResourcesRequireImport(metadata.getSnapshot().siteManifest, game) ||
+        isMultiplayerProductId(request.productId) && installed.installation?.source === 'local')
+      return {kind:'managed',generation:installed.generation,deferredUpdate:null};
     if (!request.updateBeforePrepare) return {kind: 'managed', generation: installed.generation, deferredUpdate: installed};
     if (!metadata.getSnapshot().releaseCatalog) {try {await metadata.initialize();} catch {}}
     checkPreparationAbort(request.signal);
@@ -772,7 +799,13 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       .finally(() => {if (background.get(game) === task) background.delete(game);});
     background.set(game, task); return task;
   }
-  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
+  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,
+    getResourceMode: resourcePreferences.resourceMode,
+    setResourceMode(product: ProductId, mode: MultiplayerResourceMode) {
+      if (!resourcePreparationModes(product, metadata.getSnapshot().siteManifest).includes(mode)) throw Error('Unsupported resource preparation mode');
+      resourcePreferences.persistResourceMode(product, mode);
+    },
+    getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
     async stopOriginalMusic(game:GameId) {
       const owner=originalMusic.get(game);if (!owner) return;
       owner.controller.abort();await owner.task.done.catch(()=>{});
